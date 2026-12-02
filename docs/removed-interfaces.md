@@ -81,6 +81,9 @@ Keep any old checkout in place and run bootstrap to prepare the new named checko
 1. Preview apply, then explicitly reattach detached items and authorize replacement only for selected preserved targets that need it, for example `aem apply --item report --reattach --replace`.
 Inspect backup and conflict reports before continuing.
 
+These steps belong to the transition from an old catalog.
+For a source whose name or repository changes in a current catalog, follow [source name and repository changes](maintenance.md#source-name-and-repository-changes).
+
 AEM never automatically deletes or moves old checkouts, state, detached contents, or replacement backups.
 Editing the catalog does not itself create a package release or Git tag.
 See the [configuration reference](configuration/catalog.md#catalog) for the complete grammar.

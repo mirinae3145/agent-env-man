@@ -97,6 +97,10 @@ If the catalog itself changed upstream, receive it with `aem catalog update`, th
 Content update and sync do not refresh the catalog.
 Catalog updates, content updates, and AEM self-updates are separate operations.
 
+After a catalog changes a Git source's name or repository, AEM refuses work on its existing installations until each machine handles the change.
+A rename reports `path or mode changed; detach before reconfiguration`, and a changed repository or URL form reports `origin differs from the registered Git URL`.
+Follow the source-change procedure in the local maintenance guide; do not reset or delete a checkout or saved state to get past the refusal.
+
 ## Edit managed content and share it
 
 Locate the prepared source before editing, keep copies and sources distinct, and publish only when publication is requested.
@@ -278,7 +282,7 @@ If help does not resolve the question, run `aem docs` to locate the installed RE
 | Instruction bundle installation and hook trust | Personal instruction bundles, then the installation or hook guide |
 | Settings field selection, deletion/release, or conflicts | Staged settings |
 | Device modes, schedules, or asynchronous tool updates | Automation and AEM updates |
-| Ownership conflicts, recovery, integration removal, or uninstalling | Maintenance and recovery |
+| Ownership conflicts, recovery, source name or repository changes, integration removal, or uninstalling | Maintenance and recovery |
 | Separate agent destinations and setting stages | Named agent instances |
 | Agent paths, hook formats, or session reload behavior | Agent profile contracts |
 

@@ -1,6 +1,7 @@
 # Maintenance and recovery
 
 Use this guide when installation encounters a conflict, an operation is interrupted, or you want to release ownership or remove AEM.
+It also covers changing a Git source's name or repository under existing installations.
 Keep saved state and backups: they identify owned targets and support recovery without overwriting later edits.
 See [Commands](commands.md) for complete options and [Removed interfaces](removed-interfaces.md) for existing-installation upgrade precautions.
 
@@ -100,6 +101,104 @@ Updates also guard active link sources and instruction entries against removal o
 Nested payload symbolic links require the general directory's POSIX [opt-in policy](configuration/directories.md#directoriesname); junctions, other special files, and submodules remain unsupported.
 Saved link policy permits detach and recovery after the catalog disables the option or becomes unavailable; referent contents are never copied.
 Portable copy metadata is preserved; platform-specific ACLs, alternate streams, and power-loss atomicity are outside the guarantee.
+
+## Source name and repository changes
+
+A catalog edit to a Git source affects existing installations according to what changed.
+The source name sets the checkout path, `CHECKOUT_ROOT/.aem-repositories/NAME`, and the declared repository must equal the checkout's `origin`.
+The kind of change decides the first refusal and what happens to existing installations:
+
+| Change in `sources.NAME` | First refusal | Existing installations |
+| --- | --- | --- |
+| Name | `path or mode changed; detach before reconfiguration` | Detached, then reattached from the new checkout. |
+| Repository, under the same name | `origin differs from the registered Git URL` | Left in place while the checkout is replaced. |
+| URL form of the same repository | `origin differs from the registered Git URL` | Left in place while the checkout's `origin` is corrected. |
+
+Both URL changes produce the same refusal, so choose between them by whether the new URL reaches the same repository.
+Checkouts and saved ownership are device-local, so each machine that uses the catalog carries out the procedure itself.
+
+### Rename a source
+
+A rename moves the checkout, so every installed item from the source is detached and then reattached from the new checkout.
+Detach turns links into regular copies, and a retained personal hook group keeps running its script in the old checkout.
+Installed content therefore stays usable between these steps, which differ between machines only in catalog delivery:
+
+1. List the source's consumers while the catalog still declares the old name.
+   `aem --json locate source:OLD --source` reports them as `members`.
+1. Detach each consumer's installed items.
+   Skills, directories, settings, and personal hooks use their catalog names.
+   An instruction uses `NAME:bundle` and `NAME:entry`, which include its hook record.
+   Publish wanted edits in installed copies first, because [publication](commands/publish.md) never collects detached content.
+1. Deliver the renamed catalog.
+   Where the catalog is edited, save the edit and, for a Git catalog, run `aem catalog publish`.
+   On the other machines, run `aem catalog update`.
+   Both commands check the catalog against saved ownership and refuse the rename until the items are detached.
+1. Run `aem bootstrap` to clone the source under its new name.
+   Bootstrap refuses a Git catalog checkout that still holds uncommitted edits.
+1. Preview and reattach the items with explicit selections.
+   A link that detach materialized is now a regular copy, so reattaching it needs `--replace`, which retains a backup.
+   A detached copy that still matches the source accepts `--adopt` instead.
+   Settings and personal hooks need only `--reattach`, and a retained personal hook group is rewritten in place.
+
+For a skill `report` and an instruction `personal` from source `tools`, a machine that receives the catalog runs:
+
+```bash
+aem --json locate source:tools --source
+aem detach report personal:bundle personal:entry
+aem catalog update
+aem bootstrap
+aem apply --item report --item personal:bundle --item personal:entry --reattach --replace --dry-run
+aem apply --item report --item personal:bundle --item personal:entry --reattach --replace
+```
+
+The old checkout stays at its former path, as [old checkouts and saved records](#old-checkouts-and-saved-records) describe.
+
+### Replace the repository under the same name
+
+The name and every path stay the same, so nothing is detached.
+Catalog publication and update accept the change, and `bootstrap`, `apply`, and `update` then refuse the existing checkout.
+AEM never resets or replaces that checkout itself, so replace it in these steps:
+
+1. Deliver the changed catalog with `aem catalog publish` or `aem catalog update`.
+1. Move the old checkout out of `CHECKOUT_ROOT/.aem-repositories/NAME`, after checking [what depends on it](#old-checkouts-and-saved-records).
+   Until the next step finishes, links into the checkout are broken and hook scripts in it are missing.
+1. Run `aem bootstrap`, which clones the new repository at the same path after validating every declared consumer in it.
+1. Run `aem apply --dry-run`, then `aem apply`.
+   Links already expose the new content, and copies are refreshed.
+   A locally edited copy is refused until it is selected with `--replace`.
+1. For each setting, run `aem update NAME` and apply it again.
+   Its stage keeps the old repository's values until it receives the new ones.
+
+A personal hook's registered command names the same script path, so its group needs no change.
+
+### Change only the URL form
+
+When the new URL reaches the same repository, such as HTTPS replaced by SSH, the checkout and installations stay as they are.
+Catalog publication and update accept the change.
+Until the checkout's `origin` is corrected, `bootstrap`, `apply`, and `update` refuse the source and `status` reports the refusal on its source rows.
+Installed items keep working in the meantime, and these steps correct the `origin`:
+
+1. Deliver the changed catalog with `aem catalog publish` or `aem catalog update`.
+1. Set the checkout's `origin` to the URL that the catalog declares:
+
+   ```bash
+   git -C CHECKOUT_ROOT/.aem-repositories/NAME remote set-url origin NEW_URL
+   ```
+
+1. Run `aem bootstrap`, which validates the checkout and records the new URL.
+
+### Old checkouts and saved records
+
+A source change leaves the following behind:
+
+- **Old checkouts**: AEM never moves or deletes a checkout, so a rename leaves `CHECKOUT_ROOT/.aem-repositories/OLD` in place.
+  Before moving or removing a checkout, look for what depends on it outside AEM's records.
+  Examples are linked worktrees, whose Git data lives in the checkout, and tools that load files from it by path.
+  Branches, tags, stashes, and unpushed commits can also exist only there.
+- **Retained hooks**: A detached personal hook group runs the script in the old checkout until it is reattached.
+  Keep the checkout at least until then.
+- **Saved records**: State keeps its record of the old source name, which `status` does not show and no command removes.
+  AEM does not read it while no declared source has that name, so leave it and do not edit state.
 
 ## Remove integrations and uninstall
 

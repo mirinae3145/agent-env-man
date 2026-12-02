@@ -69,6 +69,9 @@ All consumers are validated before bootstrap publishes a shared checkout.
 Unknown source names and unknown fields are rejected.
 TOML duplicate source names are invalid, including Git/external name collisions.
 
+The name sets the checkout path and the repository identifies the checkout, so changing either affects existing installations.
+They follow [source name and repository changes](../maintenance.md#source-name-and-repository-changes).
+
 ## `skills.NAME`
 
 A skill declaration accepts these fields:

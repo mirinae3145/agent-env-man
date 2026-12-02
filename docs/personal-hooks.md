@@ -90,12 +90,17 @@ aem hooks remove session-log --agent codex --dry-run
 aem hooks remove session-log --agent codex
 ```
 
-Removal uses saved ownership and remains available without the catalog, source, runtime or current profile.
-Omitting `--agent` removes all saved registrations for the selected name.
-Removal releases ownership; explicit `apply --item session-log --reattach` is required to install again.
+Removal, detach, and reattachment treat a saved group as follows:
 
-`detach session-log` retains registrations and releases ownership without copying scripts or removing groups.
-Detached scripts remain dependent on their original source/runtime; preserve those paths or manage the retained group yourself.
+- **Remove**: Removal uses saved ownership and remains available without the catalog, source, runtime or current profile.
+  Omitting `--agent` removes all saved registrations for the selected name.
+  Removal releases ownership; explicit `apply --item session-log --reattach` is required to install again.
+- **Detach**: `detach session-log` retains registrations and releases ownership without copying scripts or removing groups.
+  Detached scripts remain dependent on their original source/runtime; preserve those paths or manage the retained group yourself.
+- **Reattach**: Explicit `apply --item session-log --reattach` takes an unchanged retained group back and rewrites it in place, including a changed script path.
+  The group's identity does not depend on that path, so reattachment adds no second group and needs no removal first.
+  A source whose name or repository changes follows [source name and repository changes](maintenance.md#source-name-and-repository-changes).
+
 Removing a declaration never removes its installed group.
 Active Git scripts remain guarded against removal/type changes even when another shared consumer initiates update after the hook declaration disappears.
 Recovery preserves later user edits and stops rather than guessing ownership.

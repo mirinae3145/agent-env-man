@@ -13,7 +13,7 @@ Use these guides for complete workflows and their preservation boundaries.
 - [Automation and AEM updates](automation.md) covers device modes, tool updates, and independent content policies.
 - [Named agent instances](agent-instances.md) explains separate installation roots, setting stages, runtime selection, and removal.
 - [Personal command hooks](personal-hooks.md) covers preparing, registering, and maintaining user-authored agent scripts.
-- [Maintenance and recovery](maintenance.md) covers conflicts, detach, backups, recovery, and removal.
+- [Maintenance and recovery](maintenance.md) covers conflicts, detach, backups, recovery, source name and repository changes, and removal.
 
 ## Look up a contract
 

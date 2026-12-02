@@ -151,7 +151,7 @@ The following points summarize what AEM preserves:
 - Transactions are per target, so earlier successful work can remain after a later failure.
 - After an interrupted operation, retain state and backups and use `aem recover`; recovery preserves later user edits.
 
-See [Maintenance and recovery](docs/maintenance.md) for conflicts, reattachment, backup locations, and uninstalling.
+See [Maintenance and recovery](docs/maintenance.md) for conflicts, reattachment, backup locations, source name or repository changes, and uninstalling.
 Before an incompatible upgrade, review [Compatibility](docs/compatibility.md) and [existing-installation precautions](docs/removed-interfaces.md).
 
 ## Find the detailed guide
