@@ -114,7 +114,8 @@ def full_content(manager, timeout, *, dry_run=False):
     and directories are applied at the current checkout revision. A missing
     checkout stays unprepared, because a fresh clone could describe a package
     version this machine never installed. Their instructions and settings
-    change only through explicit commands.
+    are never installed or applied here, although a linked instruction
+    follows a checkout that another item's sync policy advances.
     """
     policies = {**manager.config.full_update_policies(),
                 **manager.config.settings_update_policies(full=True)}

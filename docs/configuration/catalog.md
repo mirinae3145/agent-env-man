@@ -59,7 +59,8 @@ note = "Reinstall with: uv tool install --force ."
 
 AEM never builds, installs, or detects the package.
 A declaration changes the [update policy](#update-policies) default for the source's skills and directories to `check`, so automation never advances the checkout unless their policy selects `sync`.
-Instructions and settings from the source change only through explicit commands.
+Installing the source's instructions or applying its settings takes an explicit command.
+A linked instruction still reads the shared checkout, so its content changes at once when a selected `sync` advances it.
 `update`, `sync`, automatic updates, and status then report a notice whenever they observe an incoming revision or move the checkout.
 
 Items referencing the same source name share its checkout; different names have independent checkouts even with equal URLs.

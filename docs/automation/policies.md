@@ -73,7 +73,7 @@ These policies behave as follows:
 - **Preview**: Preview due work with `aem auto --trigger agent-start --dry-run`.
 - **Package sources**: Items whose source declares a [package](../configuration/catalog.md#sourcesname) default to `check`, and automation never advances their checkout unless their policy selects `sync`.
   Full mode still applies their skills and directories at the current revision but does not clone a missing checkout.
-  Instructions and settings from such a source change only through explicit commands.
+  Installing instructions or applying settings from such a source takes an explicit command, but a linked instruction follows the checkout that a selected `sync` advances.
   An incoming revision is reported with a reinstall notice; after an explicit update, reinstall the package outside AEM.
 
 ### Independent outcomes
