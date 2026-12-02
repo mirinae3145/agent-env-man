@@ -148,6 +148,7 @@ Instead, AEM keeps declared checkouts from moving without the user's attention a
 - **Instructions and settings**: Neither has an automatic action here, so automation never advances the checkout for them or applies them; automatic settings updates only fetch declared sources.
   A linked instruction still follows the checkout when a selected `sync` advances it, as [link visibility](#delivery-and-link-visibility) requires.
 - **Notices**: Commands and automatic runs that advance a declared checkout, or observe an incoming revision for it, report the revisions and the declared note.
+  A full run that advances a checkout skips the fetch-only check of the source's other items, so it reports the move without a pending revision.
 
 External sources cannot declare a package, because AEM does not observe their revisions.
 
