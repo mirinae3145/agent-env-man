@@ -40,7 +40,10 @@ def prepare(runtime, name, dry_run):
 
 @settings.command()
 @click.argument("name")
-@click.option("--path", multiple=True, callback=field_path, help='Add or reclaim a field; repeat JSON string-array paths, e.g. ["section","key"].')
+@click.option("--path", multiple=True, callback=field_path,
+              help='Add or reclaim a field; repeat JSON string-array paths, e.g. ["section","key"]. '
+                   "A path must reach a leaf field: a nonempty table or object is selected field by field, "
+                   "while an array is one field.")
 @preview_option
 @pass_runtime
 def collect(runtime, name, path, dry_run):
@@ -54,7 +57,9 @@ def collect(runtime, name, path, dry_run):
 
 @settings.command()
 @click.argument("name")
-@click.option("--path", required=True, callback=field_path, help="Field path as a JSON string array.")
+@click.option("--path", required=True, callback=field_path,
+              help="Field path as a JSON string array. The path must reach a declared leaf field: "
+                   "a nonempty table or object is released field by field.")
 @preview_option
 @pass_runtime
 def release(runtime, name, path, dry_run):
