@@ -114,12 +114,14 @@ def full_content(manager, timeout, *, dry_run=False):
     and directories are applied at the current checkout revision. A missing
     checkout stays unprepared, because a fresh clone could describe a package
     version this machine never installed. Their instructions and settings
-    change only through explicit commands.
+    are never installed or applied here, although a linked instruction
+    follows a checkout that another item's sync policy advances.
     """
     policies = {**manager.config.full_update_policies(),
                 **manager.config.settings_update_policies(full=True)}
-    sources, items, excluded, checks, held = [], [], [], [], []
+    sources, items, excluded, checks, held, checkouts = [], [], [], [], [], {}
     for name, source in manager.config.sources.items():
+        checkouts[name] = source.path
         if name in manager.config._hooks:
             excluded.append({'source': name, 'reason': 'personal-hook-requires-explicit-apply'})
             continue
@@ -156,6 +158,11 @@ def full_content(manager, timeout, *, dry_run=False):
             continue
         sources.append(name)
         items.extend(selected)
+    # Updating a checkout for a sync item already reports its move, so a
+    # fetch-only check of the same checkout would add a pending-revision
+    # notice that the run itself makes obsolete.
+    advancing = {checkouts[name] for name in sources}
+    checks = [name for name in checks if checkouts[name] not in advancing]
     report = {'sources': sources, 'excluded': excluded}
     if checks:
         report['checked_sources'] = checks

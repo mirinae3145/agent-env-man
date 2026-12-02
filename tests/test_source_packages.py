@@ -185,6 +185,38 @@ class SourcePackages(unittest.TestCase):
         self.assertNotEqual(self.checkout_head(), head)
         self.assertEqual(report['update'][0]['package']['reinstall'], 'required')
 
+    def test_full_mode_sync_moves_linked_instruction_and_reports_the_checkout_once(self):
+        skill_tests.SkillCatalog.require_links(self)
+        (self.repo / 'AGENTS.md').write_text('Original guidance.\n', encoding='utf-8')
+        self.commit(self.repo)
+        self.copy_mode()
+        self.skills['report']['update'] = {'action': 'sync'}
+        self.declare()
+        document = tomlkit.parse(self.catalog.read_text(encoding='utf-8'))
+        document['instructions'] = {'personal': {'source': 'report', 'entry': 'AGENTS.md',
+                                                 'install': {'entry': {'root': 'agent'}}}}
+        self.catalog.write_text(tomlkit.dumps(document), encoding='utf-8')
+        self.run_cli('bootstrap', '--catalog', self.catalog, '--checkout-root', self.checkouts,
+                     '--root', f'skills={self.destination}', '--root', f'agent={self.root / "agent"}')
+        self.run_cli('apply')
+        entry = self.root / 'agent/AGENTS.md'
+        self.assertTrue(entry.is_symlink())
+        previous = self.checkout_head()
+        (self.repo / 'AGENTS.md').write_text('Changed guidance.\n', encoding='utf-8')
+        self.commit(self.repo)
+        report, failed = automation.full_content(self.manager(), 30)
+        self.assertFalse(failed, report)
+        # The instruction has no policy of its own, yet its link follows the
+        # checkout that the skill's sync policy advances.
+        self.assertEqual(entry.read_text(encoding='utf-8'), 'Changed guidance.\n')
+        self.assertEqual([row['item'] for row in report['apply']], ['report'])
+        # One checkout yields one notice: the move, not also a pending revision.
+        self.assertEqual(report['sources'], ['report'])
+        self.assertNotIn('checked_sources', report)
+        self.assertEqual(report['check'], [])
+        self.assertEqual([row['package']['reinstall'] for row in report['update']], ['required'])
+        self.assertEqual(report['update'][0]['package']['previous_revision'], previous)
+
     def test_full_mode_leaves_missing_declared_checkouts_unprepared(self):
         self.copy_mode()
         self.bootstrap()

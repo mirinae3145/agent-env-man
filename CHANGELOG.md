@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- **Package source guides**: The catalog and policy guides no longer say that instructions from a package source change only through explicit commands.
+  A linked instruction follows the shared checkout when a skill or directory policy selects `sync`.
+  Installing instructions and applying settings still take explicit commands.
+- **Full-mode package notices**: A full run that advances a package source's checkout no longer also reports that revision as pending.
+  The pending notice came from the source's other items; the run now reports only the move, with its reinstall notice.
+
 ## [2.0.0-beta.6] &mdash; 2026-11-24
 
 Git tag `v2.0.0-beta.6` corresponds to Python package version `2.0.0b6`.

@@ -11,7 +11,8 @@ Validate all policy declarations, including unused named policies, before networ
 Keep common trigger/action/interval settings separate from source-specific delivery options; reject unsupported capabilities rather than substituting another action.
 
 For an item whose source declares a [package](delivery.md#package-coupled-sources), apply `action = "check"` after catalog-wide defaults, so only a named policy or item-local field can select `sync`.
-This selection exists only for skills and directories; instructions and settings from a declared source have no automatic action and change only through explicit commands.
+This selection exists only for skills and directories; instructions and settings from a declared source have no automatic action, so automation never advances the checkout for them or applies them.
+A linked instruction still follows a checkout that a selected `sync` advances.
 
 External callers supply `shell-start`, `agent-start`, or `interval` events to `auto`.
 
@@ -55,6 +56,7 @@ Keep shared-checkout validation and live-link side effects intact, including exc
 
 Package-declared sources whose resolved action stays `check` are fetched and their selected skills and directories applied at the current revision, without preparing or advancing the checkout.
 A missing checkout stays `not-prepared`, and a failed fetch fails the run without stopping delivery of other sources.
+When another item's `sync` advances the same checkout in the run, skip that fetch-only check, because its pending-revision notice would contradict the reported move.
 
 ### Unsupported payloads and failures
 
