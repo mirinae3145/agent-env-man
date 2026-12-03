@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   Installing instructions and applying settings still take explicit commands.
 - **Full-mode package notices**: A full run that advances a package source's checkout no longer also reports that revision as pending.
   The pending notice came from the source's other items; the run now reports only the move, with its reinstall notice.
+- **Settings field paths**: `settings collect` and `settings release` no longer answer a path that crosses a field boundary as if the field were missing or undeclared.
+  For a nonempty table or object, the refusal gives the number of fields it holds and one of them as an example.
+  For a path that continues inside an array or a scalar, it names the enclosing field to use instead.
+  The `--path` help of both commands and the collection reference state that a path must reach a leaf field.
 
 ## [2.0.0-beta.6] &mdash; 2026-11-24
 

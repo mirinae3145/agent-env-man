@@ -59,6 +59,29 @@ def prefix(a, b):
     return len(a) <= len(b) and b[:len(a)] == a
 
 
+def off_boundary(path, fields, adapter, *, subject, verb, declared=""):
+    """Explain a path that crosses a field boundary, or return None.
+
+    Nonempty tables and objects expose their leaves, while arrays, scalars, and
+    empty containers are whole fields. A path that stops above the leaves or
+    continues below one names no field although its key is visible in the
+    file, so report the boundary it missed rather than an absent field.
+    """
+    def shown(value):
+        return json.dumps(list(value))
+
+    beneath = sorted(p for p in fields if p != path and prefix(path, p))
+    if beneath:
+        count = f"{len(beneath)} {declared}field" + ("" if len(beneath) == 1 else "s")
+        return (f"{subject} path {shown(path)} is {adapter.container} holding {count}, not a field; "
+                f"{verb} each field by its own path, such as {shown(beneath[0])}")
+    for field in fields:
+        if field != path and prefix(field, path):
+            return (f"{subject} path {shown(path)} lies inside the {declared}field {shown(field)}; "
+                    f"{verb} that field as a whole")
+    return None
+
+
 @dataclass
 class Bundle:
     """Native settings document plus transportable deletion/release intent."""
@@ -537,7 +560,8 @@ class Settings:
                 incoming.set_operation(path, ("deleted", None))
         for path in paths:
             if path not in actual_fields:
-                raise Error(f"Selected field does not exist: {json.dumps(list(path))}")
+                raise Error(off_boundary(path, actual_fields, actual.adapter, subject="Selected", verb="select")
+                            or f"Selected field does not exist: {json.dumps(list(path))}")
             for related in sorted(list(incoming.operations()), key=len, reverse=True):
                 if prefix(path, related) or prefix(related, path):
                     incoming.set_operation(related, None)
@@ -557,8 +581,11 @@ class Settings:
         self.item(name)
         record = self.record(name)
         working = self.working(record)
-        if path not in working.operations():
-            raise Error("Only a declared field can be released")
+        # Release reads only the stage, so its boundaries come from declarations.
+        declared = working.operations()
+        if path not in declared:
+            raise Error(off_boundary(path, declared, working.adapter, subject="Release", verb="release", declared="declared ")
+                        or f"Only a declared field can be released: {json.dumps(list(path))}")
         working.set_operation(path, ("released", None))
         self.save_stage(record, working, dry_run=dry_run)
         return {"setting": name, "status": "released", "path": list(path)}

@@ -151,6 +151,36 @@ class JsonSettings(JsonFixture, unittest.TestCase):
         self.call('settings', 'collect', 'editor', code=1)
         self.assertEqual(self.stage.read_bytes(), before)
 
+    def test_object_and_array_paths_are_explained_without_changes(self):
+        self.apply()
+        self.edit(self.target, tags=['x'], empty={}, models={'a': {'effort': 'high'}, 'b': {'effort': 'low'}})
+        paths = (self.target, self.stage, self.manager().state.path)
+        before = {p: p.read_bytes() for p in paths}
+
+        def refused(command, path):
+            return self.call('settings', command, 'editor', '--path', path, code=1)
+
+        output = refused('collect', '["models"]')
+        self.assertIn('an object holding 2 fields', output)
+        self.assertIn('["models", "a", "effort"]', output)
+        self.assertIn('an object holding 1 field,', refused('collect', '["models","a"]'))
+        self.assertIn('inside the field ["tags"]', refused('collect', '["tags","0"]'))
+        self.assertIn('inside the field ["color"]', refused('collect', '["color","x"]'))
+        self.assertIn('does not exist: ["missing"]', refused('collect', '["missing"]'))
+        self.assertEqual({p: p.read_bytes() for p in paths}, before)
+
+        # An empty object is one field, and the object's leaves are selected one by one.
+        self.call('settings', 'collect', 'editor', '--path', '["empty"]',
+                  '--path', '["models","a","effort"]', '--path', '["models","b","effort"]', '--path', '["tags"]')
+        before = {p: p.read_bytes() for p in paths}
+        output = refused('release', '["models"]')
+        self.assertIn('an object holding 2 declared fields', output)
+        self.assertIn('["models", "a", "effort"]', output)
+        self.assertIn('inside the declared field ["tags"]', refused('release', '["tags","0"]'))
+        self.assertEqual({p: p.read_bytes() for p in paths}, before)
+        self.assertEqual(self.call('settings', 'release', 'editor', '--path', '["models","a","effort"]')['path'],
+                         ['models', 'a', 'effort'])
+
     def test_receive_nonoverlap_and_resolve_each_choice(self):
         self.edit(self.stage, color='local')
         self.edit(self.payload, count=2)

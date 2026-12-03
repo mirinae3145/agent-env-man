@@ -266,6 +266,34 @@ class StagedSettings(unittest.TestCase):
             self.assertIn(message, self.call('settings', *args, 'editor', '--path', '["missing"]', *options, code=1))
             self.assertEqual({p: p.read_bytes() for p in paths}, before)
 
+    def test_path_crossing_a_field_boundary_is_explained_without_changes(self):
+        self.apply()
+        self.edit(self.target, tags=['x'], models={'a': {'effort': 'high'}, 'b': {'effort': 'low'}})
+        paths = (self.target, self.stage, self.manager().state.path)
+        before = {p: p.read_bytes() for p in paths}
+
+        def refused(command, path):
+            return self.call('settings', command, 'editor', '--path', path, code=1)
+
+        # A table of fields is not a field; the refusal names one to select.
+        output = refused('collect', '["models"]')
+        self.assertIn('a table holding 2 fields', output)
+        self.assertIn('["models", "a", "effort"]', output)
+        self.assertIn('inside the field ["tags"]', refused('collect', '["tags","0"]'))
+        self.assertIn('does not exist: ["missing"]', refused('collect', '["missing"]'))
+        # Release reads the stage, where nothing beneath the table is declared yet.
+        self.assertIn('Only a declared field can be released: ["models"]', refused('release', '["models"]'))
+        self.assertEqual({p: p.read_bytes() for p in paths}, before)
+
+        self.call('settings', 'collect', 'editor', '--path', '["models","a","effort"]',
+                  '--path', '["models","b","effort"]', '--path', '["tags"]')
+        before = {p: p.read_bytes() for p in paths}
+        output = refused('release', '["models"]')
+        self.assertIn('a table holding 2 declared fields', output)
+        self.assertIn('["models", "a", "effort"]', output)
+        self.assertIn('inside the declared field ["tags"]', refused('release', '["tags","0"]'))
+        self.assertEqual({p: p.read_bytes() for p in paths}, before)
+
     def test_multiline_crlf_target_adoption_preserves_bytes(self):
         text = 'policy = """\nfirst\nsecond\n"""\n'
         self.stage.write_bytes(text.encode('utf-8'))
