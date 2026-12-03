@@ -46,6 +46,7 @@ Repeated `--external` binds declared external names; duplicate names in one invo
 `--item` selects catalog skill, directory, instruction, setting or personal hook names for preparation, not ownership IDs or repository names.
 No selection prepares all declared sources.
 Missing repositories are cloned and validated; existing checkouts are validated without pulling or resetting.
+A checkout whose `origin` differs from the declared repository is refused, as [source name and repository changes](../maintenance.md#source-name-and-repository-changes) describe.
 If a newly declared skill is missing from an existing checkout but available upstream, run `aem update NAME`, then `aem bootstrap --item NAME`, `aem apply --item NAME --dry-run`, and `aem apply --item NAME`.
 Update validates the incoming skill before advancing the shared checkout and refuses dirty or divergent history; it does not reinstall detached consumers.
 A failed content download leaves the machine binding saved so bootstrap can be retried.
@@ -126,6 +127,7 @@ Validation failures leave the previous HEAD and working catalog intact, although
 No newly declared content is cloned or installed by this command.
 Use `bootstrap`, then `apply --dry-run` / `apply`, after adding declarations.
 Removed declarations leave existing installations and ownership intact; path/mode changes for owned items require detach first.
+A renamed Git source is such a change, with the order of steps in [source name and repository changes](../maintenance.md#source-name-and-repository-changes).
 New required external paths must be bound in the machine file before the catalog update can pass validation.
 
 For Git catalogs, `publish` uses the [content publication rules](publish.md), but selects the whole catalog repository.

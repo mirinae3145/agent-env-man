@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Source name and repository changes**: The maintenance guide describes how existing installations follow a changed Git source.
+  It covers a renamed source, a replaced repository, and a changed URL form.
+  It gives the order of steps where the catalog is edited and on machines that receive it, and what a change leaves behind.
+  The personal hook guide states that reattaching a detached group rewrites it in place.
+
 ### Fixed
 
 - **Package source guides**: The catalog and policy guides no longer say that instructions from a package source change only through explicit commands.
