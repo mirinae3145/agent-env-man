@@ -7,24 +7,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.0-beta.7] &mdash; 2026-12-03
+
+Git tag `v2.0.0-beta.7` corresponds to Python package version `2.0.0b7`.
+This release is based on `v2.0.0-beta.6`.
+
 ### Added
 
-- **Source name and repository changes**: The maintenance guide describes how existing installations follow a changed Git source.
-  It covers a renamed source, a replaced repository, and a changed URL form.
-  It gives the order of steps where the catalog is edited and on machines that receive it, and what a change leaves behind.
-  The personal hook guide states that reattaching a detached group rewrites it in place.
+- The [maintenance guide](docs/maintenance.md#source-name-and-repository-changes) explains how to rename a Git source, replace its repository, or change its URL form for existing installations.
+  It covers the machine that edits the catalog and those that receive it, including how to preserve local settings and identify old checkouts.
+  The personal hook guide explains how AEM rewrites an unchanged hook group in place when reattaching it after a source rename.
 
 ### Fixed
 
-- **Package source guides**: The catalog and policy guides no longer say that instructions from a package source change only through explicit commands.
-  A linked instruction follows the shared checkout when a skill or directory policy selects `sync`.
-  Installing instructions and applying settings still take explicit commands.
-- **Full-mode package notices**: A full run that advances a package source's checkout no longer also reports that revision as pending.
-  The pending notice came from the source's other items; the run now reports only the move, with its reinstall notice.
-- **Settings field paths**: `settings collect` and `settings release` no longer answer a path that crosses a field boundary as if the field were missing or undeclared.
-  For a nonempty table or object, the refusal gives the number of fields it holds and one of them as an example.
-  For a path that continues inside an array or a scalar, it names the enclosing field to use instead.
-  The `--path` help of both commands and the collection reference state that a path must reach a leaf field.
+- **Full-mode automation** reports the update and reinstall notice once when it advances a package source's checkout.
+  Previously, other items sharing that checkout could also report the same revision as pending.
+- **Package source guides** clarify that a linked instruction follows the checkout when a skill or directory policy selects `sync`.
+  Installing instructions and applying settings still require explicit commands.
+- **Settings path errors** in `settings collect` and `settings release` now give a field count and example path for a nonempty table or object.
+  Collection uses fields in the application file, and release uses fields declared in the stage.
+  For a path inside an array or scalar, they identify the enclosing field.
+  The help for both commands explains how to select a leaf field.
 
 ## [2.0.0-beta.6] &mdash; 2026-11-24
 
@@ -651,7 +654,8 @@ See [Removed interfaces and existing installations](docs/removed-interfaces.md) 
 - Linux/WSL and native Windows path handling, with Python 3.11 or later and Git required.
 - Legacy source-local `links.conf` delivery and partial Codex configuration merging, retained alongside the initial catalog workflow.
 
-[Unreleased]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.6...HEAD
+[Unreleased]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.7...HEAD
+[2.0.0-beta.7]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.6...v2.0.0-beta.7
 [2.0.0-beta.6]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.5...v2.0.0-beta.6
 [2.0.0-beta.5]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.4...v2.0.0-beta.5
 [2.0.0-beta.4]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.3...v2.0.0-beta.4
