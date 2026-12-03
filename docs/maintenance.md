@@ -106,20 +106,34 @@ Portable copy metadata is preserved; platform-specific ACLs, alternate streams, 
 
 A catalog edit to a Git source affects existing installations according to what changed.
 The source name sets the checkout path, `CHECKOUT_ROOT/.aem-repositories/NAME`, and the declared repository must equal the checkout's `origin`.
-The kind of change decides the first refusal and what happens to existing installations:
+Use the diagnostic to identify which part of the source declaration changed.
 
-| Change in `sources.NAME` | First refusal | Existing installations |
+| Change in `sources.NAME` | Diagnostic | Existing installations |
 | --- | --- | --- |
 | Name | `path or mode changed; detach before reconfiguration` | Detached, then reattached from the new checkout. |
 | Repository, under the same name | `origin differs from the registered Git URL` | Left in place while the checkout is replaced. |
 | URL form of the same repository | `origin differs from the registered Git URL` | Left in place while the checkout's `origin` is corrected. |
 
 Both URL changes produce the same refusal, so choose between them by whether the new URL reaches the same repository.
+The `origin` check runs when `bootstrap` or `update` visits the checkout, or when `apply` installs content from it.
+An `apply` that selects only settings can still write the current stage to the application file while the URLs differ.
 Checkouts and saved ownership are device-local, so each machine that uses the catalog carries out the procedure itself.
+
+### Deliver the catalog edit
+
+At the catalog delivery step in each procedure, use the row for the machine's [catalog binding](commands/catalog.md#catalog-binding).
+
+| Binding | Where the change is made | How another machine receives it |
+| --- | --- | --- |
+| Direct local file | Edit the bound TOML file in place. | Make the edit available at that machine's bound path through the normal file-sharing process. |
+| Local copy (`--catalog-copy`) | Edit the external original, or edit the managed copy and run `aem catalog publish --from-copy` to write it back to the original. | Once the original is available locally, run `aem catalog update` to refresh the managed copy. |
+| Git | Edit the catalog checkout and run `aem catalog publish -m "Update Git source"` to commit and push. | Run `aem catalog update` to receive the commit. |
+
+If you edited the external original on a machine bound to a local copy, run `aem catalog update` there too.
 
 ### Rename a source
 
-A rename moves the checkout, so every installed item from the source is detached and then reattached from the new checkout.
+A rename gives the source a new checkout path, so detach its installed items before changing the catalog.
 Detach turns links into regular copies, and a retained personal hook group keeps running its script in the old checkout.
 Installed content therefore stays usable between these steps, which differ between machines only in catalog delivery:
 
@@ -129,18 +143,20 @@ Installed content therefore stays usable between these steps, which differ betwe
    Skills, directories, settings, and personal hooks use their catalog names.
    An instruction uses `NAME:bundle` and `NAME:entry`, which include its hook record.
    Publish wanted edits in installed copies first, because [publication](commands/publish.md) never collects detached content.
-1. Deliver the renamed catalog.
-   Where the catalog is edited, save the edit and, for a Git catalog, run `aem catalog publish`.
-   On the other machines, run `aem catalog update`.
-   Both commands check the catalog against saved ownership and refuse the rename until the items are detached.
+1. [Deliver the catalog edit](#deliver-the-catalog-edit) after detaching the affected items on that machine.
+   Catalog publication and update check the proposed paths against saved ownership.
 1. Run `aem bootstrap` to clone the source under its new name.
    Bootstrap refuses a Git catalog checkout that still holds uncommitted edits.
-1. Preview and reattach the items with explicit selections.
+1. Preview and reattach skills, directories, instructions, and personal hooks with explicit selections.
    A link that detach materialized is now a regular copy, so reattaching it needs `--replace`, which retains a backup.
    A detached copy that still matches the source accepts `--adopt` instead.
-   Settings and personal hooks need only `--reattach`, and a retained personal hook group is rewritten in place.
+   Reattaching an unchanged personal hook group rewrites it in place.
+1. For a setting, preview with `aem apply --item NAME --reattach --dry-run`.
+   If it reports conflicting fields, compare the stage with the application file and put any values you want to keep in the stage.
+   Preview again and reattach with the same selection.
+   Use `--replace` on that setting only if you intend to overwrite conflicting application values with the staged ones.
 
-For a skill `report` and an instruction `personal` from source `tools`, a machine that receives the catalog runs:
+For a skill `report` and an instruction `personal` from source `tools`, a machine receiving a Git catalog runs the following commands.
 
 ```bash
 aem --json locate source:tools --source
@@ -156,18 +172,18 @@ The old checkout stays at its former path, as [old checkouts and saved records](
 ### Replace the repository under the same name
 
 The name and every path stay the same, so nothing is detached.
-Catalog publication and update accept the change, and `bootstrap`, `apply`, and `update` then refuse the existing checkout.
-AEM never resets or replaces that checkout itself, so replace it in these steps:
+Catalog publication and update accept the new URL, but the existing checkout still has the old `origin`.
+Replace the checkout and receive any shared settings before applying the change.
 
-1. Deliver the changed catalog with `aem catalog publish` or `aem catalog update`.
+1. [Deliver the catalog edit](#deliver-the-catalog-edit) for the machine's binding.
 1. Move the old checkout out of `CHECKOUT_ROOT/.aem-repositories/NAME`, after checking [what depends on it](#old-checkouts-and-saved-records).
    Until the next step finishes, links into the checkout are broken and hook scripts in it are missing.
 1. Run `aem bootstrap`, which clones the new repository at the same path after validating every declared consumer in it.
-1. Run `aem apply --dry-run`, then `aem apply`.
-   Links already expose the new content, and copies are refreshed.
-   A locally edited copy is refused until it is selected with `--replace`.
-1. For each setting, run `aem update NAME` and apply it again.
-   Its stage keeps the old repository's values until it receives the new ones.
+   Links now expose the new content, but existing settings stages still hold their previous values.
+1. For each managed setting from this source, run `aem update NAME` to receive the new shared values into its stage.
+   Resolve any [shared settings conflicts](settings-management/conflicts-and-recovery.md#resolve-shared-conflicts) before applying.
+1. Run `aem apply --dry-run`, inspect the plan, then run `aem apply` to write the staged settings and refresh copies.
+   If a copy has local edits, compare them before selecting that item with `--replace`.
 
 A personal hook's registered command names the same script path, so its group needs no change.
 
@@ -175,10 +191,10 @@ A personal hook's registered command names the same script path, so its group ne
 
 When the new URL reaches the same repository, such as HTTPS replaced by SSH, the checkout and installations stay as they are.
 Catalog publication and update accept the change.
-Until the checkout's `origin` is corrected, `bootstrap`, `apply`, and `update` refuse the source and `status` reports the refusal on its source rows.
+Until the checkout's `origin` is corrected, `status` reports the mismatch on its source rows.
 Installed items keep working in the meantime, and these steps correct the `origin`:
 
-1. Deliver the changed catalog with `aem catalog publish` or `aem catalog update`.
+1. [Deliver the catalog edit](#deliver-the-catalog-edit) for the machine's binding.
 1. Set the checkout's `origin` to the URL that the catalog declares:
 
    ```bash

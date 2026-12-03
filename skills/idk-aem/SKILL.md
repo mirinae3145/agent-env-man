@@ -93,13 +93,18 @@ For a complete source update followed by installation, use `aem sync`.
 
 ### Update the catalog
 
-If the catalog itself changed upstream, receive it with `aem catalog update`, then bootstrap newly declared sources and preview/apply their installation.
+For a Git catalog or a managed local copy, receive upstream catalog edits with `aem catalog update`.
+For a direct local binding, edit the bound file in place.
+After adding declarations, bootstrap the new sources and preview their installation before applying.
 Content update and sync do not refresh the catalog.
 Catalog updates, content updates, and AEM self-updates are separate operations.
 
-After a catalog changes a Git source's name or repository, AEM refuses work on its existing installations until each machine handles the change.
-A rename reports `path or mode changed; detach before reconfiguration`, and a changed repository or URL form reports `origin differs from the registered Git URL`.
-Follow the source-change procedure in the local maintenance guide; do not reset or delete a checkout or saved state to get past the refusal.
+When a source rename reports `path or mode changed; detach before reconfiguration`, follow the detach and reattachment steps in the local maintenance guide.
+For `origin differs from the registered Git URL`, use that guide to distinguish replacing the repository from changing its URL form.
+Preserve the old checkout and saved state in both cases.
+
+Settings can still apply from their stages.
+When replacing the repository, bootstrap the new checkout and receive its settings with `aem update NAME` before previewing and applying them.
 
 ## Edit managed content and share it
 
