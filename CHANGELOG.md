@@ -7,6 +7,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Instruction availability** can warn the user and model or reject prompts on Codex CLI 0.177.4 with `instructions.NAME.on_unavailable`.
+  Upgrade all catalog readers before enabling it, apply the entry and review hook trust.
+  Before downgrading, remove the field and reapply with the newer AEM.
+  Check retained detached hooks separately.
+
+### Changed
+
+- **Instruction callbacks** check that the installed entry can be opened for reading.
+  Omission preserves beta behavior until the first 2.0 release candidate or final, when existing callbacks default to `warn` immediately.
+  Codex then loses the startup turn stop request and Claude Code switches from stderr and exit 2 to JSON and exit 0.
+  Follow the [migration procedure](docs/instruction-bundles/install.md#changing-the-availability-policy) for `block_prompt` and its limits.
+
 ## [2.0.0-beta.7] &mdash; 2026-12-03
 
 Git tag `v2.0.0-beta.7` corresponds to Python package version `2.0.0b7`.

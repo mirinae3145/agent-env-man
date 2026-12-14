@@ -168,6 +168,7 @@ class Locate(unittest.TestCase):
             self.skipTest("Symbolic link capability unavailable")
         probe.unlink()
 
+    @patch('agent_env_man.instruction_policy.version', new=lambda _: '2.0.0b7')
     def test_prepared_skill_and_instruction_lookup_is_offline_and_read_only(self):
         state = self.root / 'machine.toml.state/state.json'
         before = state.read_bytes()

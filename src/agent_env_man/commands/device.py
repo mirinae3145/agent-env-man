@@ -177,12 +177,15 @@ def startup(runtime, trigger, agent, aem_hook_id):
 @click.argument("name")
 @click.option("--agent", required=True, type=AGENT)
 @click.option("--aem-hook-id", hidden=True)
-@click.option("--hook-event", type=click.Choice(['SessionStart', 'SubagentStart']), default='SessionStart', hidden=True)
+@click.option("--hook-event", type=click.Choice(['SessionStart', 'SubagentStart', 'UserPromptSubmit']),
+              default='SessionStart', hidden=True)
+@click.option("--on-unavailable", type=click.Choice(['block_prompt']), hidden=True)
+@click.option("--hook-generation", hidden=True)
 @pass_runtime
-def agent_hook(runtime, name, agent, aem_hook_id, hook_event):
-    """Emit agent-specific saved instruction location context."""
-    return runtime.run(lambda session: (session.manager.hook_context(name, agent, hook_event), False),
-                       maintenance=True, callback="agent-hook", agent=agent, hook_event=hook_event)
+def agent_hook(runtime, name, agent, aem_hook_id, hook_event, on_unavailable, hook_generation):
+    """Check saved instructions for an installed agent hook. Prompt checks require host lifecycle input."""
+    from ..instruction_policy import InstructionCheck
+    return runtime.instruction(InstructionCheck(name, agent, hook_event, on_unavailable, hook_generation))
 
 
 @click.command(name="_full-run", hidden=True)

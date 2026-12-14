@@ -6,6 +6,8 @@ The registry is intentionally internal, not a user-loadable plugin mechanism.
 from dataclasses import dataclass, replace
 import os
 import math
+import subprocess
+import tempfile
 from pathlib import Path
 
 from . import hooks
@@ -20,6 +22,9 @@ STARTUP_BRIEFING_OUTPUT = "systemMessage"
 
 @dataclass(frozen=True)
 class Codex:
+    prompt_executable = 'codex'
+    prompt_client = 'codex-cli 0.177.4'
+    stop_on_start_failure = True
     name: str = 'codex'
     entry_name: str = 'AGENTS.md'
     hook_name: str = 'hooks.json'
@@ -45,7 +50,7 @@ class Codex:
         return {'root': str(Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex').expanduser().resolve()),
                 'skills': str(Path.home() / '.agents/skills')}
 
-    def definition(self, config, name, *, startup=False, startup_timeout=10, event='SessionStart'):
+    def definition(self, config, name, *, startup=False, startup_timeout=10, event='SessionStart', generation=None):
         timeout = math.ceil(startup_timeout) if startup else 10
         if not 0 < timeout < 2**64:
             raise Error('Codex hook timeout must fit an unsigned 64-bit integer')
@@ -53,12 +58,16 @@ class Codex:
         args = ['startup', '--trigger', 'agent-start', '--agent', self.name] if startup else ['agent-hook', name, '--agent', self.name]
         if event != 'SessionStart':
             args += ['--hook-event', event]
+        if generation:
+            args += ['--on-unavailable', 'block_prompt', '--hook-generation', generation]
         marker = hooks.marker(config, identity, 'startup' if startup else 'instruction roots')
         group = {'hooks': [
             {'type': 'command', 'command': hooks.command(config, args), 'timeout': timeout,
              'statusMessage': marker, 'additionalContextLimit': 1000}]}
         if event == 'SessionStart':
             group['matcher'] = '^(startup|resume|clear|compact)$'
+        if event == 'UserPromptSubmit':
+            group['hooks'][0]['onFailure'] = 'block'
         return marker, group
 
     def render(self, path, marker, group, old, **options):
@@ -79,6 +88,9 @@ class Codex:
             return {'systemMessage': message}
         return {'continue': False, 'stopReason': message, 'systemMessage': message}
 
+    def block_prompt(self, message):
+        return {'decision': 'block', 'reason': message}
+
     def startup_result(self, briefing="", *, skills_changed=False):
         if not briefing:
             return {}
@@ -95,6 +107,10 @@ class Codex:
 
 @dataclass(frozen=True)
 class Claude:
+    # Truncated JSON can be accepted as ordinary stdout by Claude Code.
+    prompt_executable = 'claude'
+    prompt_client = None
+    stop_on_start_failure = False
     name: str = 'claude'
     entry_name: str = 'CLAUDE.md'
     hook_name: str = 'settings.json'
@@ -121,18 +137,22 @@ class Claude:
         root = Path(os.environ.get('CLAUDE_CONFIG_DIR') or Path.home() / '.claude').expanduser().resolve()
         return {'root': str(root), 'skills': str(root / 'skills')}
 
-    def definition(self, config, name, *, startup=False, startup_timeout=10, event='SessionStart'):
+    def definition(self, config, name, *, startup=False, startup_timeout=10, event='SessionStart', generation=None):
         identity = f'{self.name}:startup' if startup else f'{self.name}:{name}'
         marker = hooks.marker(config, identity, 'startup' if startup else 'instruction roots')
         args = (['startup', '--trigger', 'agent-start', '--agent', self.name] if startup else
                 ['agent-hook', name, '--agent', self.name])
         if event != 'SessionStart':
             args += ['--hook-event', event]
+        if generation:
+            args += ['--on-unavailable', 'block_prompt', '--hook-generation', generation]
         command = hooks.command(config, [*args, '--aem-hook-id', marker])
         group = {'hooks': [
             {'type': 'command', 'command': command, 'timeout': startup_timeout if startup else 10}]}
         if event == 'SessionStart':
             group['matcher'] = '^(startup|resume|clear|compact|fork)$'
+        if event == 'UserPromptSubmit':
+            group['hooks'][0]['onFailure'] = 'block'
         return marker, group
 
     def render(self, path, marker, group, old, **options):
@@ -155,6 +175,10 @@ class Claude:
         # Neither start event can block creation. The CLI writes this to stderr
         # and exits with 2 so the user sees the failure before continuing.
         return message
+
+    def block_prompt(self, message):
+        return {'decision': 'block', 'reason': message,
+                'hookSpecificOutput': {'hookEventName': 'UserPromptSubmit', 'suppressOriginalPrompt': True}}
 
     def startup_result(self, briefing="", *, skills_changed=False):
         if skills_changed:
@@ -187,12 +211,33 @@ def profile(name):
     return adapter if product == name else replace(adapter, name=name)
 
 
-def instruction_definition(agent, config, name):
+def require_prompt_support(agent):
+    """Check only during installation. Inspection must work without a client."""
+    adapter = profile(agent)
+    if not adapter.prompt_client or product_name(agent) != adapter.prompt_executable:
+        raise Error(f'{agent}: block_prompt has no verified client for this profile')
+    try:
+        # Even --version can initialize files under the client home.
+        with tempfile.TemporaryDirectory() as home:
+            result = subprocess.run([adapter.prompt_executable, '--version'], cwd=home, timeout=5,
+                                    env={'PATH': os.environ.get('PATH', os.defpath),
+                                         'HOME': home}, stdin=subprocess.DEVNULL,
+                                    capture_output=True, text=True, check=True)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise Error(f'{agent}: cannot verify block_prompt support, requires {adapter.prompt_client}') from exc
+    if result.stdout.strip() != adapter.prompt_client:
+        raise Error(f'{agent}: block_prompt requires {adapter.prompt_client} on PATH')
+    return adapter.prompt_client
+
+
+def instruction_definition(agent, config, name, generation=None):
     """Keep the released SessionStart group alongside additional owned events."""
     adapter = profile(agent)
-    marker, group = adapter.definition(config, name)
-    additional = {event: adapter.definition(config, name, event=event)[1]
-                  for event in adapter.instruction_events if event != 'SessionStart'}
+    options = {'generation': generation} if generation else {}
+    events = adapter.instruction_events + (('UserPromptSubmit',) if generation else ())
+    marker, group = adapter.definition(config, name, **options)
+    additional = {event: adapter.definition(config, name, event=event, **options)[1]
+                  for event in events if event != 'SessionStart'}
     return marker, group, additional
 
 

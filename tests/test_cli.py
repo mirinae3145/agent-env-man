@@ -94,6 +94,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.exit_code, 1, result.output)
         self.assertEqual(json.loads(result.stdout)[0]["error"], "remote failed")
 
+    @patch('agent_env_man.instruction_policy.version', new=lambda _: '2.0.0b7')
     def test_callback_failure_is_structured_and_fail_open(self):
         result = self.invoke("agent-hook", "missing", "--agent", "codex")
         self.assertEqual(result.exit_code, 0, result.output)

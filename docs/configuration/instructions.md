@@ -13,6 +13,7 @@ Each instruction declaration selects the source bundle and its installation sett
 | `exclude` | Array of strings | Additional [payload exclusions](payload.md#payload-exclusions); defaults to `[]`. |
 | `subdir` | String | Bundle directory under the source; defaults to `"."`. |
 | `entry` | String | Required relative path to a regular entry document inside the selected bundle directory. |
+| `on_unavailable` | String | Optional `"warn"` or `"block_prompt"`. See [availability policy](#availability-policy) for the default transition. |
 | `install` | Table | Optional `bundle` and `entry` tables defined in this section. |
 
 The optional `install.bundle` table accepts these fields:
@@ -33,6 +34,24 @@ The optional `install.entry` table accepts these fields:
 
 The global entry always remains a link, regardless of the bundle mode.
 
+## Availability policy
+
+A bundle has one policy across machines and named instances.
+The callback checks the saved installation and opens the entry for reading.
+It cannot verify that the client loaded it or check every referenced document.
+
+| Selection | Failed check |
+| --- | --- |
+| Omitted in 2.0 betas | Retains the [beta callback behavior](../commands/automation.md#agent-hook), including the Codex stop request for the startup turn. |
+| `"warn"`, also the default from the first 2.0 release candidate or final | Sends a warning to the client and model without rejecting prompts when the policy is known. |
+| `"block_prompt"` | Requires successful startup and a fresh check on each submission delivered to the prompt hook. |
+
+Only Codex CLI 0.177.4 qualifies for `block_prompt`.
+Claude Code 2.1.346 can accept truncated JSON as text, so no Claude Code version currently qualifies.
+An unsupported destination prevents the selected installation.
+Upgrade every reader before adding this field to a shared catalog.
+Before downgrading, remove the field and reapply with the newer AEM following the [migration steps](../instruction-bundles/install.md#changing-the-availability-policy).
+
 ## Installation and ownership
 
 An explicit `install.entry.root` selects one destination; without it at least one machine agent must be selected.
@@ -41,7 +60,7 @@ Codex and Claude use their respective entry filenames and hook formats.
 
 An instruction creates `NAME:bundle`, `NAME:entry`, and `NAME:hook` ownership IDs.
 A linked bundle exposes the original entry; a copied bundle links the global entry to the installed copy.
-The hook owns one agent-specific group under the entry root and resolves the same installed reading tree.
+The hook owns one group per registered event under the entry root and resolves the same installed reading tree.
 
 Copied bundles stay usable without their external source; explicit apply refreshes them while protecting local edits.
 Instruction-specific automatic policies are not supported.

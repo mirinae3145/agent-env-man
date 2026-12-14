@@ -12,6 +12,7 @@ from unittest.mock import patch
 import tomlkit
 
 from agent_env_man import agents
+from agent_env_man.instruction_policy import default_policy
 from agent_env_man.model import Config
 from agent_env_man.storage import State
 from test_setup import SetupFixture
@@ -206,7 +207,12 @@ class SubagentHooks(SetupFixture):
             with self.subTest(agent=agent):
                 group = self.hook_record(agent)['additional_hook_groups']['SubagentStart']
                 result = self.invoke(group, 'SubagentStart')
-                if agent == 'codex':
+                if default_policy() == 'warn':
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    response = json.loads(result.stdout)
+                    self.assertIn('Child creation', response['systemMessage'])
+                    self.assertEqual(response['hookSpecificOutput']['additionalContext'], response['systemMessage'])
+                elif agent == 'codex':
                     self.assertEqual(result.returncode, 0, result.stderr)
                     response = json.loads(result.stdout)
                     self.assertIn('lookup failed', response['systemMessage'])

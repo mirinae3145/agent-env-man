@@ -151,8 +151,6 @@ def render(path: Path, marker: str, desired: dict, old: dict | None, *, adopt=Fa
     doc = read(path)
     wanted = event_groups(desired, additional_groups)
     previous = event_groups(old['hook_group'], old.get('additional_hook_groups')) if old else {}
-    if previous.keys() - wanted.keys():
-        raise Error('Saved AEM hook events are no longer supported; preserve and reconcile their ownership')
     for event, desired_group in wanted.items():
         groups = doc.setdefault('hooks', {}).setdefault(event, [])
         indices = matching(doc, marker, marker_field=marker_field, event=event)
@@ -171,6 +169,29 @@ def render(path: Path, marker: str, desired: dict, old: dict | None, *, adopt=Fa
             if event in previous and exists(path) and not replace:
                 raise Error("Managed AEM hook was removed; select its entry with --replace to restore it")
             groups.append(desired_group)
+    retired = previous.keys() - wanted.keys()
+    if retired == {'UserPromptSubmit'} and old.get('on_unavailable') == 'block_prompt':
+        indices = matching(doc, marker, marker_field=marker_field, event='UserPromptSubmit')
+        groups = doc.get('hooks', {}).get('UserPromptSubmit', [])
+        if len(indices) > 1:
+            raise Error("Duplicate AEM hook markers; reconcile hook configuration before applying")
+        removed = groups.pop(indices[0]) if indices else None
+        # Strict start commands share the generation. Check the final image
+        # after replacing them. A command alone never grants ownership.
+        generation = old.get('hook_generation')
+        saved = [h.get('command') for h in previous['UserPromptSubmit']['hooks'] if isinstance(h, dict)]
+        commands = (h.get('command') for groups in doc['hooks'].values()
+                    for group in groups for h in group['hooks'])
+        for command in commands:
+            if not isinstance(command, str):
+                continue
+            if command in saved or (isinstance(generation, str) and generation and generation in command):
+                raise Error('A strict instruction command remains outside the owned group. '
+                            'Please reconcile the hook configuration before applying.')
+        if not replace and removed != previous['UserPromptSubmit']:
+            raise Error('Managed prompt hook changed or disappeared; select its entry with --replace to retire it')
+    elif retired:
+        raise Error('Saved AEM hook events are no longer supported; preserve and reconcile their ownership')
     # Preserve formatting and bytes as well when no semantic update is needed.
     if exists(path) and read(path) == doc:
         return path.read_bytes()

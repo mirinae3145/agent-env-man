@@ -12,6 +12,7 @@ import uuid
 
 from .agents import profile, suffix, product_name, instruction_definition
 from .git_source import Git, now
+from .instruction_policy import default_policy, installed_policy, readable_entry, prepare_policy
 from .model import Config, MachineFile, Error, Item, identifier, overlaps, relative
 from .progress import operation, step
 from .payload_links import CopyCleanupError, options as payload_options, replace as replace_link_entry, remove as remove_link_entry
@@ -30,6 +31,27 @@ class Plan:
     records: dict = field(default_factory=dict)
     peers: list = field(default_factory=list)
     delete: bool = False
+
+
+def instruction_status(record):
+    """Report registration separately from ownership, including retained hooks."""
+    result = {'trust': 'unknown', 'installed_on_unavailable': None}
+    if not record:
+        return dict(result, registration='missing')
+    try:
+        target = saved_path(record['target'])
+        if not exists(target):
+            return dict(result, registration='missing')
+        if installed_policy(record) == 'block_prompt' and (
+                record.get('on_unavailable') != 'block_prompt' or not record.get('hook_generation')
+                or 'UserPromptSubmit' not in record.get('additional_hook_groups', {})):
+            return dict(result, registration='unverified')
+        if not profile(record['agent']).current(target, record['hook_marker'], record['hook_group'],
+                                                 additional_groups=record.get('additional_hook_groups')):
+            return dict(result, registration='changed')
+        return dict(result, registration='registered', installed_on_unavailable=installed_policy(record))
+    except (Error, OSError, ValueError, KeyError, TypeError):
+        return dict(result, registration='unverified')
 
 
 class Manager:
@@ -628,12 +650,13 @@ class Manager:
         record = self.state.data["items"].get(f"{name}:entry{suffix(agent)}")
         if not record or record.get("kind") != "instruction-entry" or record["mode"] != "link":
             raise Error(f"{name}: original instruction entry link is not installed")
-        target = Path(record["target"])
+        target = saved_path(record["target"])
         if not target.is_file():
             raise Error(f"{name}: installed global entry is unavailable")
         if record.get("detached") and target.is_symlink():
             raise Error(f"{name}: detached global entry was replaced by a link")
-        if not record.get("detached") and not link_matches(observation(target), record.get("link_target", record["source"])):
+        destination = record.get("link_target", record["source"])
+        if not record.get("detached") and (not target.is_symlink() or os.readlink(target) != destination):
             raise Error(f"{name}: global entry link was replaced; inspect status")
         if found["detached"] and not record.get("detached"):
             # Partial detach keeps the global entry linked to its recorded
@@ -651,6 +674,16 @@ class Manager:
                     break
                 cursor = cursor.parent
             found.update(root=str(source_root.resolve(strict=True)), entry=str(source_entry.resolve(strict=True)))
+        expected = Path(found["entry"])
+        if record.get("detached"):
+            readable_entry(expected, expected)
+            readable_entry(target, target)
+        else:
+            readable_entry(target, expected)
+            if not target.is_symlink() or os.readlink(target) != destination:
+                raise Error(f"{name}: global entry link changed during lookup")
+        if event == 'UserPromptSubmit':
+            return {}
         # Expose reading locations only: after partial detach, installed_root
         # can name a preserved copy that no longer matches the live entry.
         locations = {"root": found["root"], "entry": found["entry"], "global_entry": str(target)}
@@ -748,7 +781,8 @@ class Manager:
                                  adopt=adopt, replace=replace)
                 record.update(hook_event=event, shared_settings_format=profile(item.agent).shared_settings_format)
             else:
-                marker, group, additional = instruction_definition(item.agent, self.config.path, item.source_name)
+                generation = prepare_policy(item, self.config.path, old, record)
+                marker, group, additional = instruction_definition(item.agent, self.config.path, item.source_name, generation)
                 content = profile(item.agent).render(item.target, marker, group, old, adopt=adopt, replace=replace,
                                                     additional_groups=additional)
                 record['additional_hook_groups'] = additional
@@ -1115,6 +1149,16 @@ class Manager:
                 entry.update(hook="would-register" if dry_run and plan.change else "registered" if plan.change else "unchanged",
                              trust="not-managed-by-aem", notice=profile(plan.item.agent).notice,
                              hook_group=plan.record["hook_group"])
+                if plan.item.kind == 'instruction-hook':
+                    old = self.state.data['items'].get(plan.item.key)
+                    entry.update(previous_on_unavailable=installed_policy(old),
+                                 requested_on_unavailable=installed_policy(plan.record))
+                    if plan.record.get('prompt_client'):
+                        entry['prompt_client'] = plan.record['prompt_client']
+                        entry['notice'] += (' Only prompts delivered to the trusted hook are checked. '
+                                            'Child creation and autonomous work may proceed.')
+                    elif installed_policy(old) == 'block_prompt':
+                        entry['removed_hook_events'] = ['UserPromptSubmit']
                 if 'additional_hook_groups' in plan.record:
                     entry['additional_hook_groups'] = plan.record['additional_hook_groups']
         grouped = self.group_hooks(plans)
@@ -1540,7 +1584,11 @@ class Manager:
                     return 'current', ('changed-live' if desired != old['hash'] else None)
                 return ('stale' if current(item.target, old['hook_marker'], old['hook_event'], old['hook_group'])
                         else 'modified-locally'), None
-            marker, group, additional = instruction_definition(item.agent, self.config.path, item.source_name)
+            if (item.on_unavailable or default_policy()) != installed_policy(old):
+                return ('stale' if self.installed_status(old, target_observation=target_observation)
+                        == 'matches-last-apply' else 'modified-locally'), None
+            marker, group, additional = instruction_definition(item.agent, self.config.path, item.source_name,
+                                                               old.get('hook_generation'))
             if profile(item.agent).current(item.target, marker, group, additional_groups=additional):
                 return "current", None
             return ("stale" if profile(item.agent).current(item.target, old["hook_marker"], old["hook_group"],
@@ -1624,6 +1672,9 @@ class Manager:
                     if agent and not (item.kind == "directory" and not item.agents) and agent not in consumers:
                         continue
                     item_entry = {"item": item.key, "target": str(item.target), "mode": item.mode}
+                    if item.kind == 'instruction-hook':
+                        item_entry.update(requested_on_unavailable=item.on_unavailable or default_policy(),
+                                          **instruction_status(old))
                     observations = {}
                     def observe_target(path, **policy):
                         # Only the two read-only judgments for this item share a
@@ -1669,6 +1720,8 @@ class Manager:
                 report["items"].append({"item": key, "target": old["target"],
                                         "installation": self.installed_status(old),
                                         "status": "detached" if old.get("detached") else "setup" if old.get("kind") == "setup" else "orphaned-or-source-unavailable"})
+                if old.get('kind') == 'instruction-hook':
+                    report["items"][-1].update(instruction_status(old))
         return report
 
     @operation('Inspecting saved installations')
@@ -1683,6 +1736,8 @@ class Manager:
                 continue
             item = {"item": key, "target": record.get("target"), "mode": record.get("mode"),
                     "status": "detached" if record.get("detached") else "recorded"}
+            if record.get('kind') == 'instruction-hook':
+                item.update(instruction_status(record))
             try:
                 target = saved_path(record.get("target"))
                 item["observation"] = observation(target, **payload_options(record))
