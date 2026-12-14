@@ -257,6 +257,44 @@ class InstructionPolicy(SetupFixture):
         self.assertEqual(json.loads(hooks.read_text())['hooks']['UserPromptSubmit'], [])
         self.assertFalse(self.state()['items']['personal:hook'].get('detached'))
 
+    def test_downgrade_requires_replace_after_hook_file_deletion(self):
+        record = self.install()
+        hooks = Path(record['target'])
+        hooks.unlink()
+        self.policy('warn')
+        for options in (('--dry-run',), ()):
+            self.assertIn('--replace', self.run_cli('apply', '--item', 'personal:entry', *options, code=1))
+            self.assertFalse(hooks.exists())
+            self.assertEqual(self.state()['items']['personal:hook'], record)
+        self.run_cli('apply', '--item', 'personal:entry', '--replace')
+        self.assertEqual(set(json.loads(hooks.read_text())['hooks']), {'SessionStart', 'SubagentStart'})
+        self.assertEqual(self.state()['items']['personal:hook']['on_unavailable'], 'warn')
+
+    def test_downgrade_refuses_surviving_strict_commands_even_with_replace(self):
+        record = self.install()
+        hooks = Path(record['target'])
+        installed = hooks.read_bytes()
+        self.policy('warn')
+        for change in ('removed marker', 'edited marker', 'extra copy'):
+            with self.subTest(change=change):
+                doc = json.loads(installed)
+                groups = doc['hooks']['UserPromptSubmit']
+                handler = groups[0]['hooks'][0]
+                if change == 'removed marker':
+                    del handler['statusMessage']
+                elif change == 'edited marker':
+                    handler['statusMessage'] = 'custom'
+                    handler['command'] = 'exec ' + handler['command']
+                else:
+                    groups.append({'hooks': [{'type': 'command', 'command': handler['command']}]})
+                modified = json.dumps(doc).encode()
+                hooks.write_bytes(modified)
+                for options in (('--replace', '--dry-run'), ('--replace',), ()):
+                    error = self.run_cli('apply', '--item', 'personal:entry', *options, code=1)
+                    self.assertIn('reconcile', error)
+                    self.assertEqual(hooks.read_bytes(), modified)
+                    self.assertEqual(self.state()['items']['personal:hook'], record)
+
     def test_concurrent_submissions_and_interrupted_downgrade(self):
         old = self.install()
         self.invoke('SessionStart')

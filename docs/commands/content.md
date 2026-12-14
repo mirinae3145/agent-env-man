@@ -57,7 +57,12 @@ Prepared checkouts must be clean even though this command does not fetch.
 Instruction hook rows report `previous_on_unavailable` (null on first install), `requested_on_unavailable`, planned groups and any `removed_hook_events`.
 For `block_prompt`, preview and apply require the [verified client](../configuration/instructions.md#availability-policy) on PATH and report its version in `prompt_client`.
 If any selected destination fails this check, apply leaves all targets unchanged.
-Switching away removes the owned prompt group, and retiring a changed or removed group requires `--replace` on the selected entry.
+
+Switching away removes the owned prompt group subject to these checks.
+
+- If the group changed or disappeared, select the entry with `--replace`, even when the entire hook file is missing.
+- If an unmarked command still uses the old hook generation, reconcile it in the hook file before retrying.
+
 Review the resulting hooks in the client before starting fresh.
 
 [Catalog payload exclusions](../configuration/payload.md#payload-exclusions) skip inspection and copying of matching entries while preserving existing excluded entries in installed copies.
