@@ -10,6 +10,9 @@ The 2.0 workflow changes retain catalog format `2`, machine format `1`, and stat
 Do not edit these markers or discard saved ownership.
 They first ship in `2.0.0-beta.1`; the catalog format number remains independent of package versioning.
 
+At the first 2.0 release candidate or final, existing instruction callbacks default to warnings.
+Before changing versions, review the [instruction migration steps](instruction-bundles/install.md#changing-the-availability-policy) if you depend on startup failure behavior.
+
 Existing omitted fields now select best-effort permissions, nested directory symlink preservation, and default exclusions `**/._DAV` and `**/@eaDir`.
 To retain the previous policies, set `payload.defaults.permissions = "strict"`, `payload.defaults.exclude = []`, and `directories.NAME.preserve_symlinks = false` for each directory.
 Otherwise preview and apply the new policies before collecting installed copies; existing saved policies protect local edits throughout that transition.

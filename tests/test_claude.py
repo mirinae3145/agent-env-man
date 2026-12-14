@@ -60,6 +60,7 @@ class ClaudeIntegration(SetupFixture):
         self.setup_cli('--remove-agent', 'claude')
         self.assertEqual(json.loads(path.read_text()), initial)
 
+    @patch('agent_env_man.instruction_policy.version', new=lambda _: '2.0.0b7')
     def test_claude_instructions_callback_failure_detach_and_startup_coexist(self):
         self.configure()
         doc = tomlkit.parse(self.catalog.read_text())
@@ -338,6 +339,7 @@ class ClaudeIntegration(SetupFixture):
             self.assertEqual(len(groups), 1)  # Detached instruction hook remains owned separately.
             self.assertTrue((self.claude / 'settings.json').is_file())
 
+    @patch('agent_env_man.instruction_policy.version', new=lambda _: '2.0.0b7')
     def test_codex_failure_remains_structured_and_success_is_json(self):
         self.configure()
         self.setup_cli('--agent', 'codex')
@@ -350,6 +352,7 @@ class ClaudeIntegration(SetupFixture):
         self.assertEqual(error, '')
         self.assertFalse(json.loads(output)['continue'])
 
+    @patch('agent_env_man.instruction_policy.version', new=lambda _: '2.0.0b7')
     def test_future_failure_channel_is_explicit_not_inferred_from_payload(self):
         home = self.home
         class Future(agents.Codex):

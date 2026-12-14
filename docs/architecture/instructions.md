@@ -14,7 +14,14 @@ Do not parse document policy, applicability, or reading order.
 ## Installation and ownership
 
 An instruction bundle owns a linked or copied directory, a global entry link, and groups for `SessionStart` and `SubagentStart`.
+A bundle that requires prompt rejection also owns a synchronous `UserPromptSubmit` group.
 The agent profile selects the hook file and event syntax.
+Prompt rejection adds two requirements.
+
+- **Preflight** must establish that the client version runs startup first and rejects prompt hook failures, including malformed JSON.
+  Reject the whole selection before installing anything if a destination lacks verified support.
+- **Downgrade** can retire only the unchanged, owned prompt group in the same hook file transaction.
+
 For copy mode, the entry points inside the installed directory; preserve its delivery source separately from its link destination.
 Preflight validates the original payload before the installed copy exists.
 Install the bundle before its entry, retaining per-target recovery and completed targets after later failures.
@@ -65,14 +72,26 @@ Shared installations follow these rules:
 ## Callback transport and locking
 
 Use an absolute interpreter for hook execution, quote POSIX arguments without evaluating user paths.
-Instruction callbacks emit only path metadata, never document contents.
+Instruction callbacks emit reading locations or decisions and diagnostics without document contents.
 
-Callback output follows these rules:
+A restored entry cannot establish that a running session started with its instructions.
+Prompt rejection therefore needs a successful fresh startup and a new readable entry check on each submission.
+Keep disposable evidence separate from ownership and bind it to the configuration, instance, bundle, hook generation and host session.
+Clear it before checking and restore it only after the lock or snapshot checks succeed.
+
+After a failed lookup, prompt rejection continues until repair and a fresh session.
+Child creation and work outside prompt submission remain outside this guarantee.
+The beta series preserves these responses for omitted policies.
 
 - SessionStart retains Codex `additionalContext` and structured-stop responses, and Claude plain stdout with stderr/exit 2 on failure.
 - Both profiles use event-specific `additionalContext` JSON for SubagentStart; lookup failure warns without claiming to block child creation.
 - Claude's failure transport remains stderr/exit 2 for both events.
 - Generated child callbacks select their event explicitly; existing callback commands retain SessionStart behavior without reading stdin.
+
+When the warning policy is known, send JSON to both audiences without exposing exception details.
+The first 2.0 release candidate or final release makes this the default even for previously installed unqualified commands.
+Strict commands carry their policy so a lookup failure cannot silently fall back to a warning.
+They reject submissions independently of startup automation, including when automation is disabled.
 
 Callback lock handling follows these rules:
 

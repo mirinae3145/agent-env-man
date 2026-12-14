@@ -123,6 +123,7 @@ class HookInstallation(InstructionFixture):
         self.assertFalse((self.agent / "AGENTS.md").is_symlink())
         self.assertTrue(State(Config(self.config).state_dir).data["items"]["personal:hook"]["detached"])
 
+    @patch('agent_env_man.instruction_policy.version', new=lambda _: '2.0.0b7')
     def test_missing_source_or_pending_recovery_produces_structured_stop(self):
         self.configure()
         self.run_cli("apply")
@@ -137,6 +138,7 @@ class HookInstallation(InstructionFixture):
         self.assertIs(result["continue"], False)
         self.assertIn("recover", result["stopReason"])
 
+    @patch('agent_env_man.instruction_policy.version', new=lambda _: '2.0.0b7')
     def test_instruction_callback_refuses_installation_contention_without_waiting(self):
         self.configure()
         self.run_cli('apply')
@@ -161,6 +163,7 @@ class HookInstallation(InstructionFixture):
         self.assertIn('hookSpecificOutput', result)
         self.assertEqual((directory / 'state.json').read_bytes(), before)
 
+    @patch('agent_env_man.instruction_policy.version', new=lambda _: '2.0.0b7')
     def test_contended_snapshot_refuses_pending_recovery_and_changed_state(self):
         self.configure()
         self.run_cli("apply")
@@ -205,6 +208,7 @@ class HookInstallation(InstructionFixture):
         self.assertIn('hookSpecificOutput', result)
         self.assertIn('AEM instruction document locations', result['hookSpecificOutput']['additionalContext'])
 
+    @patch('agent_env_man.instruction_policy.version', new=lambda _: '2.0.0b7')
     def test_contended_snapshot_refuses_changed_machine_file_and_replaced_links(self):
         self.configure()
         self.run_cli('apply')

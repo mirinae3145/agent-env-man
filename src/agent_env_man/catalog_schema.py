@@ -13,7 +13,7 @@ TOP_LEVEL = {"version", "sources", "skills", "directories", "instructions", "set
 SKILL_FIELDS = {"source", "subdir", "install", "update", "exclude", "permissions"}
 DEFAULT_EXCLUSIONS = ("**/._DAV", "**/@eaDir")
 
-INSTRUCTION_FIELDS = {"source", "subdir", "entry", "install", "exclude", "permissions"}
+INSTRUCTION_FIELDS = {"source", "subdir", "entry", "install", "exclude", "permissions", "on_unavailable"}
 
 
 def table(value, allowed, location):
@@ -104,6 +104,8 @@ def validate(document):
             if kind == 'instructions':
                 from .model import relative
                 relative(required)
+                if data.get("on_unavailable", "warn") not in ("warn", "block_prompt"):
+                    raise Error(f"instructions.{name}.on_unavailable: expected warn or block_prompt")
             subdir = data.get('subdir', '.')
             if subdir != '.' and any(match('/'.join(subdir.split('/')[:i]), p)
                 for p in sources[source].get('exclude', []) for i in range(1, len(subdir.split('/')) + 1)):
@@ -191,7 +193,7 @@ def normalize(document):
         for name, data in document.get(kind, {}).items():
             source = data["source"]
             field = "repo" if sources[source]["type"] == "git" else "external"
-            entry = {field: source, **{k: data[k] for k in ("subdir", "entry") if k in data}}
+            entry = {field: source, **{k: data[k] for k in ("subdir", "entry", "on_unavailable") if k in data}}
             permission_policy = data.get("permissions", sources[source].get("permissions", document.get("payload", {}).get("defaults", {}).get("permissions", "best-effort")))
             if permission_policy != "strict":
                 entry["permissions"] = permission_policy

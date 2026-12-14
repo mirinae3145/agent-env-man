@@ -55,26 +55,49 @@ In policies mode, catalog and skill work shares the outer startup hook limit; fu
 aem agent-hook NAME --agent AGENT
 ```
 
-Callback registered by instruction apply; emits only instruction reading locations and relative-reference guidance.
-It does not update sources or inject document contents.
-Instruction apply registers both `SessionStart` and `SubagentStart`; existing installations gain the child registration through ordinary apply.
+Instruction apply registers `SessionStart` and `SubagentStart` callbacks.
+The latter selects `--hook-event SubagentStart`.
+Successful callbacks supply reading locations and relative-reference guidance without document contents.
+Codex uses event-specific `hookSpecificOutput.additionalContext` JSON.
+Claude Code uses plain stdout for SessionStart and the same JSON form for SubagentStart.
 
-Generated child commands use the internal `--hook-event SubagentStart` argument and return event-specific `hookSpecificOutput.additionalContext` JSON for either agent.
-Calls without that argument retain their SessionStart output and failure behavior, regardless of stdin contents.
-Apply reports retain the primary `hook_group` object and add `additional_hook_groups`, an object mapping additional event names to groups.
-New Codex registrations require `/hooks` trust review; AEM never grants trust.
+Lookup uses saved installations offline, even with unrelated obsolete configuration fields.
+The callback attempts both locks immediately and can use a stable snapshot when only the configuration lock is busy.
+Pending recovery, unstable records and unreadable entries fail the check.
+CLI usage errors exit 2.
 
-Unrelated machine fields and obsolete unselected state modes do not block lookup; the selected saved entry and bundle must still pass locator checks.
-It attempts locks immediately and uses a stable saved snapshot if only the configuration lock is busy.
-Pending recovery or a configuration/state change during lookup still fails.
-For Codex SessionStart, handled lookup errors return a structured stop response with exit `0`; usage errors still exit `2`.
-For SubagentStart, Codex instead returns a `systemMessage` warning with exit `0`; this event cannot prevent child creation.
-Old source registration, `codex-hook`, and throttled `sync` syntax are removed; see [Removed interfaces](../removed-interfaces.md).
+The [availability policy](../configuration/instructions.md#availability-policy) selects the failure response.
+
+| Policy | Failure response |
+| --- | --- |
+| Omitted in 2.0 betas | Codex returns `continue: false`, `stopReason` and `systemMessage` at startup or only `systemMessage` for children, with exit 0. Claude Code uses stderr and exit 2. |
+| `warn` | Both start events return `systemMessage` and event-specific `additionalContext` in JSON with exit 0. |
+| `block_prompt` | Codex requests a startup turn stop, warns on child creation and rejects each failed submission with `decision: "block"` and `reason` at exit 0. |
+
+Unqualified commands use the saved choice or the package default if ownership cannot be read.
+They ignore stdin.
+In a beta, failure before reading the saved choice therefore uses legacy reporting even for an explicitly configured warning.
+At the first 2.0 release candidate or final, the default becomes `warn` even before reapplying.
+Follow the [upgrade and downgrade procedure](../instruction-bundles/install.md#changing-the-availability-policy) before switching versions.
+
+Strict commands carry `--on-unavailable block_prompt` and an opaque `--hook-generation`.
+The synchronous `--hook-event UserPromptSubmit` group sets `onFailure` to `block`.
+Startup and prompt checks require matching event and session metadata on stdin.
+
+- **Startup** establishes new evidence only on `startup`.
+  Resume, clear and compaction require prior success and a fresh check.
+- **Submission** requires prior success and a fresh check.
+  Successful prompt checks return `{}` without repeating locations.
+  Only submissions reaching a trusted, active hook are covered.
+  Autonomous continuations and child creation can proceed.
+- **Recovery** requires a fresh session after a failed entry check, lost evidence or 30 days of inactivity.
+  AEM stores no prompt text and prunes expired records on fresh starts.
+
+Apply retains `hook_group` for SessionStart and maps other events to groups in `additional_hook_groups`.
+Review changed Codex hooks through `/hooks` before relying on them.
+For retired callback commands see [Removed interfaces](../removed-interfaces.md).
 
 ## Claude callback behavior
-
-Claude agent-hook emits plain stdout path context for SessionStart and event-specific JSON context for SubagentStart.
-Lookup failure uses stderr and exit 2; neither start event blocks creation.
 
 Startup may request reloadSkills after a successful synchronous skill installation or checkout advancement affecting that consumer, including active links indirectly changed through shared checkouts.
 Unapplied copies and detached skills do not request reload.

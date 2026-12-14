@@ -33,6 +33,12 @@ If strict machine/state validation fails, offline status returns `saved_only: tr
 This fallback does not interpret obsolete modes or claim that saved items match current declarations.
 It never fetches; `--refresh` does not use the fallback.
 
+Instruction hook rows distinguish the catalog's `requested_on_unavailable` from `installed_on_unavailable` for a matching registration.
+Policies are `warn`, `block_prompt` or `legacy` for the omitted beta setting.
+Saved-only and orphaned rows omit the requested policy.
+The `registration` field reports `registered`, `missing`, `changed` or `unverified`, with a null installed policy unless registered.
+Client trust remains `unknown` even for registered hooks.
+
 ## locate
 
 Locates saved installations or explicitly selected sources, including editable setting stages.

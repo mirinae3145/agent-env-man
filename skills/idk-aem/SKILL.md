@@ -55,6 +55,9 @@ This also works when existing consumers are detached or excluded from automation
 
 Skill, directory and setting IDs are their catalog names; an instruction entry uses `NAME:entry`, which also selects its bundle and hook.
 Omitting selectors prepares all declared sources and applies eligible items except personal hooks, which require explicit `apply --item NAME`.
+
+For `block_prompt`, check client support in the instruction guide before applying and review changed hooks in the client before starting fresh.
+Registration alone cannot establish trust or prompt rejection.
 For personal hook runtimes or removal, consult bootstrap or hooks help.
 AEM does not install interpreters or grant native trust, and detach retains the hook group and its dependencies.
 

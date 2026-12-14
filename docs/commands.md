@@ -64,4 +64,4 @@ Choose a group for the command-specific contract.
 | [`recover`](commands/maintenance.md#recover) | Recover an interrupted target replacement. | None. |
 | [`automation`](commands/automation.md#automation) | Run or preview device automation. | According to selected mode; no network in dry run. |
 | [`startup`](commands/automation.md#startup) | Fail-open automatic-update callback. | According to due policies. |
-| [`agent-hook`](commands/automation.md#agent-hook) | Emit instruction locations for the selected agent. | None. |
+| [`agent-hook`](commands/automation.md#agent-hook) | Supply instruction locations or check a prompt for the selected agent. | None. |

@@ -70,6 +70,7 @@ class Item:
     permissions: str = "strict"
     shared_bundle: bool = False
     bundle_key: str | None = None
+    on_unavailable: str | None = None
 
     @property
     def link_destination(self) -> Path:
@@ -557,7 +558,8 @@ class Config(MachineFile):
                          "link", "instruction-entry", data["entry"], agent, bundle_key=bundle_key,
                          link_target=target / data["entry"] if mode == "copy" or shared else None),
                     Item(source.name, "hook" + tail, subdir, payload, hook_target, "agent-hook",
-                         "instruction-hook", data["entry"], agent, bundle_key=bundle_key, exclusions=data.get("exclusions", ()))])
+                         "instruction-hook", data["entry"], agent, bundle_key=bundle_key,
+                         on_unavailable=data.get("on_unavailable"), exclusions=data.get("exclusions", ()))])
             return result
         data = self.catalog()[source.name]
         relative_path = data.get("subdir", ".")

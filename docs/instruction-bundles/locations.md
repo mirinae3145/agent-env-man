@@ -96,10 +96,19 @@ After detaching only the bundle directory, that installed path holds a preserved
 ## Lookup failures and diagnostics
 
 The callback reads saved installation records without fetching, loading the catalog, or rewriting ownership records.
-If SessionStart lookup fails, it returns a structured `continue: false` stop request and visible error instead of a guessed path.
-SubagentStart lookup failure returns a visible warning without locations; that event cannot stop child creation.
+On failure, the [availability policy](../configuration/instructions.md#availability-policy) determines the response.
+The beta default requests a stop for the current Codex startup turn only.
+Under `warn`, AEM sends model context and a user message whose visibility depends on the client.
+A child hook cannot stop child creation.
 
-Codex cannot receive that response if the interpreter itself is missing or the hook is disabled/untrusted; verify registration and trust through `/hooks`.
+With `block_prompt`, Codex also runs a synchronous `UserPromptSubmit` check even when update automation is off.
+A failed entry check invalidates the session.
+Repair the installation outside that session, verify it with `aem locate personal --agent codex` and start fresh.
+Resubmit deliberately because AEM never replays a blocked request.
+If the hook process cannot run, only that submission is known to be blocked.
+
+Codex cannot receive an AEM response if the interpreter is missing or the hook is disabled or untrusted.
+Verify registration and trust through `/hooks`.
 Keep the machine file and state directory, including after detach.
 For manual diagnostics, run `aem locate personal`.
 

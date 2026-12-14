@@ -15,7 +15,9 @@ This is an internal extension boundary, not a public plugin API or a general app
 | hook file | hooks.json | settings.json; unrelated fields preserved |
 | owned marker | statusMessage | command argument; supported fields only |
 | successful instruction context | event-specific additionalContext JSON | SessionStart plain stdout; SubagentStart additionalContext JSON |
-| instruction lookup failure | SessionStart structured stop; SubagentStart warning; exit 0 | stderr, exit 2; neither start event stops |
+| omitted beta policy | SessionStart structured stop, SubagentStart warning, exit 0 | stderr and exit 2 without stopping creation |
+| `warn` failure | user and model warning JSON, exit 0 | same |
+| `block_prompt` | Codex CLI 0.177.4 only, synchronous rejection with `onFailure: "block"` | unsupported because truncated JSON can be treated as text |
 | startup with skill changes | existing briefing | synchronous reloadSkills request |
 | full async startup | worker queues; later changes need fresh session | same limitation |
 | trust and preferences | owned by product/user | owned by product/user |
@@ -31,7 +33,8 @@ Profiles expose these internal capabilities to the shared manager and runtime.
 | `instruction_events`, `definition` | Select instruction events and return each event's identity marker and group; startup stays on SessionStart. |
 | `render`, `current`, `remove` | Respect saved ownership and preserve unrelated content. |
 | `context`, `failure`, `startup_result` | Return the product's callback payloads. |
-| `failure_to_stderr`, `failure_exit_code` | Control failure routing independently of payload type. |
+| `failure_to_stderr`, `failure_exit_code` | Control legacy failure routing independently of payload type. |
+| `prompt_executable`, `prompt_client`, `stop_on_start_failure`, `block_prompt` | Define the verified client and strict failure responses. |
 | `validate_skill_name` | Validate product-specific skill directory reservations before installation. |
 | `shared_settings_format` | Identify the application settings format shared with hooks, when supported. |
 | `command_events`, `hook_timeout_limits`, `unmatched_hook_events`, `personal_command` | Define personal command hook events, limits, and rendering. |
@@ -43,7 +46,7 @@ Each event retains conflict checks, and all groups for a target share one replac
 
 No manager or command branch tests an agent name to implement product behavior.
 Shared runtime serialization accepts mapping or plain-text callback payloads; failure_to_stderr and failure_exit_code explicitly control failure routing, independently of payload type.
-Codex retains stdout/exit 0, Claude stderr/exit 2.
+Explicit policies use the [instruction callback contract](commands/automation.md#agent-hook) on stdout with exit 0.
 A future profile requiring a different transport should demonstrate that need before changing this contract.
 
 ## Add an agent profile

@@ -155,12 +155,32 @@ class Runtime:
                     pass
         return Progress(command, sys.stderr, enabled=enabled, immediate=self.progress is True)
 
+    def instruction(self, check):
+        # Buffer the response until snapshot validation and evidence commit
+        # have both succeeded. Never emit a location followed by a failure.
+        responses = []
+        try:
+            with check.session(self.config_path, sys.stdin):
+                self.run(check.lookup, maintenance=True, callback="agent-hook",
+                         agent=check.agent, output=responses.append)
+        except (*OPERATION_ERRORS, KeyError, TypeError, RuntimeError, AttributeError) as exc:
+            response, stderr, code = check.failure(exc)
+            if stderr:
+                click.echo(response, err=True)
+            else:
+                self.emit(response, machine=True)
+            if code:
+                raise click.exceptions.Exit(code) from exc
+            return 0
+        self.emit(responses[0], machine=True)
+        return 0
+
     def run(self, operation, **options):
         with self.progress_scope(callback=options.get("callback")):
             return self._run(operation, **options)
 
     def _run(self, operation, *, maintenance=False, missing_ok=False, preview=False,
-            status_fallback=False, read_only=False, callback=None, agent=None, output=None, hook_event='SessionStart'):
+            status_fallback=False, read_only=False, callback=None, agent=None, output=None):
         """Run an operation returning (report, failed) under the required locks.
 
         Help and usage parsing finish before this boundary. Preview commands
@@ -231,17 +251,7 @@ class Runtime:
         except OPERATION_ERRORS as exc:
             finish(True)
             if callback == "agent-hook":
-                adapter = profile(agent)
-                message = f"AEM instruction root lookup failed: {exc}"
-                failure = (adapter.failure(message) if hook_event == 'SessionStart'
-                           else adapter.failure(message, event=hook_event))
-                if adapter.failure_to_stderr:
-                    click.echo(failure, err=True)
-                else:
-                    self.emit(failure, machine=True)
-                if adapter.failure_exit_code:
-                    raise click.exceptions.Exit(adapter.failure_exit_code) from exc
-                return 0
+                raise
             click.echo(f"aem: {exc}", err=True)
             if callback == "startup":
                 self.emit(profile(agent).startup_result() if agent else {}, machine=True)

@@ -29,7 +29,9 @@ def apply(runtime, agent, item, timeout, adopt, replace, reattach, dry_run):
     unless they declare agent. An opted-in shared instruction bundle has one
     NAME:bundle target; applying through any consumer can refresh it for all.
     Named instances select only their associated settings; default product
-    selectors retain legacy unbound-settings selection.
+    selectors retain legacy unbound-settings selection. A block_prompt
+    instruction hook requires a verified client on PATH even for preview.
+    Review changed hooks in the client before relying on them.
     """
     if adopt and replace:
         raise click.UsageError("--adopt and --replace are mutually exclusive")

@@ -8,6 +8,8 @@ type = "external"
 source = "personal-documents"
 subdir = "guidance"
 entry = "start.md"
+# Upgrade all readers first. Choose "warn" or, for Codex CLI 0.177.4, uncomment this line.
+# on_unavailable = "block_prompt"
 
 [instructions.personal.install.entry]
 root = "agent"

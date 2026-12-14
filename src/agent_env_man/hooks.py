@@ -151,7 +151,14 @@ def render(path: Path, marker: str, desired: dict, old: dict | None, *, adopt=Fa
     doc = read(path)
     wanted = event_groups(desired, additional_groups)
     previous = event_groups(old['hook_group'], old.get('additional_hook_groups')) if old else {}
-    if previous.keys() - wanted.keys():
+    retired = previous.keys() - wanted.keys()
+    if retired == {'UserPromptSubmit'} and old.get('on_unavailable') == 'block_prompt':
+        indices = matching(doc, marker, marker_field=marker_field, event='UserPromptSubmit')
+        groups = doc.get('hooks', {}).get('UserPromptSubmit', [])
+        if len(indices) != 1 or groups[indices[0]] != previous['UserPromptSubmit']:
+            raise Error('Managed prompt hook changed or disappeared; reconcile before changing policy')
+        del groups[indices[0]]
+    elif retired:
         raise Error('Saved AEM hook events are no longer supported; preserve and reconcile their ownership')
     for event, desired_group in wanted.items():
         groups = doc.setdefault('hooks', {}).setdefault(event, [])

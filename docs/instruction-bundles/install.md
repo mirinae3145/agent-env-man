@@ -76,6 +76,26 @@ Traversal such as `../` and absolute paths are rejected; only `subdir` permits `
 The three installed targets must not overlap: the entry and `hooks.json` must be outside the directory owned by `personal:bundle`.
 Each instruction bundle owns its marked event groups in the hooks file; unrelated registrations remain intact.
 
+## Changing the availability policy
+
+At the first 2.0 release candidate or final, upgrading AEM alone changes unqualified callbacks to warnings.
+Codex loses its startup turn stop request and Claude Code switches from stderr and exit 2 to JSON and exit 0.
+If the entry is required, suspend use of the affected agents during the transition.
+
+1. Upgrade every machine that reads the shared catalog before adding the [availability policy](../configuration/instructions.md#availability-policy).
+1. Under `[instructions.personal]`, set `on_unavailable = "block_prompt"` for supported clients or `"warn"` for warnings alone.
+1. Run `aem apply --item personal:entry --dry-run` and check the destination, policy and event groups.
+   Verify that the client you use matches the version on PATH.
+1. Run `aem apply --item personal:entry`, check `aem status` and review all changed commands in the client.
+1. For prompt blocking, test rejection in an isolated profile with an unavailable entry.
+   After restoring access, start a fresh session before resuming work.
+
+Before downgrading, suspend use again and remove the field from the catalog.
+Preview and reapply each entry with the newer AEM.
+Check that the owned prompt group is gone and the start commands have their original form.
+Review detached hooks separately because detach retains registrations.
+Resolve any incompatible commands before switching versions.
+
 ## Bootstrap arguments and saved machine configuration
 
 Register the catalog and this device's external folder directly:
