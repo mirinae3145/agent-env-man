@@ -98,7 +98,11 @@ They reject submissions independently of startup automation, including when auto
 
 Callback lock handling follows these rules:
 
-- Instruction callbacks attempt both locks immediately, preserving the hook budget for lookup.
+- **Session checks** serialize only on the same session key so independent lookups retain their hook budget.
+  Keep a private lock file for each key in the state directory, outside `instruction-sessions`.
+  Consume its token before validating the evidence directory so a failure invalidates prior success without writing through unsafe storage.
+  On success, issue a new token and matching evidence.
+- Instruction callbacks attempt the installation and configuration locks immediately, preserving the hook budget for lookup.
 - On POSIX, CLI processes hold a shared installation lock; package-replacement workers retain the exclusive lock.
 - If only the configuration lock remains busy, instruction callbacks may resolve read-only location metadata from saved state.
 - Reject pending recovery, invalid or replaced links, and any change to the machine file or ownership state during lookup before emitting context.

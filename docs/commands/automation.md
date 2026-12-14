@@ -93,7 +93,7 @@ Startup and prompt checks require matching event and session metadata on stdin.
 - **Recovery** requires a fresh session after a failed startup or prompt check, lost evidence or 30 days of inactivity.
   A concurrent AEM transaction, package replacement or change to saved records can fail a check that has nothing to repair.
   AEM stores no prompt text and prunes expired records on fresh starts.
-  The evidence folder `instruction-sessions` in the state directory must be private to the user and not redirected.
+  Keep the `instruction-sessions` folder and adjacent `instruction-session-*` lock files in the state directory private to the user and free of redirects.
 
 Apply retains `hook_group` for SessionStart and maps other events to groups in `additional_hook_groups`.
 Review changed Codex hooks through `/hooks` before relying on them.

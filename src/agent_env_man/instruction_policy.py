@@ -1,6 +1,6 @@
 """Offline instruction availability and disposable session evidence."""
 
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager, suppress
 from dataclasses import dataclass
 from hashlib import sha256
 from importlib.metadata import PackageNotFoundError, version
@@ -14,7 +14,6 @@ import uuid
 from .agents import profile, suffix, instruction_definition, require_prompt_support
 from .model import Error, identifier
 from .self_update import release_version
-from .storage import atomic_write
 
 
 def default_policy():
@@ -71,6 +70,8 @@ def readable_entry(path, expected):
 
 
 MAX_IDLE = 30 * 86400
+_LOCK_PREFIX = 'instruction-session-'
+_TOKEN_SIZE = 32
 
 
 class SessionStorageError(Error):
@@ -82,14 +83,88 @@ class MissingEvidence(Error):
 
 
 @contextmanager
-def evidence(config, name, agent, generation, event, stream):
-    """Consume success before lookup, committing it again only on normal return.
-
-    Only these callbacks use the directory lock. A killed process releases
-    the lock and cannot leave an in-flight lookup marked successful.
-    """
+def _session_lock(state, key, *, wait=True):
+    """Keep the lock and one half of the evidence outside the directory being checked."""
     import fcntl
 
+    flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK
+    while True:
+        fd = os.open(_LOCK_PREFIX + key, flags, 0o600, dir_fd=state)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+            info = os.fstat(fd)
+            if not info.st_nlink:
+                # A fresh start pruned this lock while we waited. Lock its successor.
+                continue
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or info.st_uid != os.getuid() or info.st_mode & 0o077):
+                raise SessionStorageError('Invalid session lock')
+            yield fd
+            return
+        finally:
+            os.close(fd)
+
+
+def _check_directory(state, directory):
+    info = os.fstat(directory)
+    if (info.st_uid != os.getuid() or info.st_mode & 0o077
+            or not os.path.samestat(info, os.stat('instruction-sessions', dir_fd=state, follow_symlinks=False))):
+        raise SessionStorageError('Session storage must be private')
+
+
+@contextmanager
+def _session_directory(state):
+    with suppress(FileExistsError):
+        os.mkdir('instruction-sessions', mode=0o700, dir_fd=state)
+    try:
+        fd = os.open('instruction-sessions', os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=state)
+    except OSError as exc:
+        raise SessionStorageError('Cannot open session storage') from exc
+    try:
+        _check_directory(state, fd)
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def _prune_sessions(state, directory, now):
+    """Recheck expired records under their own locks, skipping active checks."""
+    def expired(parent, name):
+        info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+        return stat.S_ISREG(info.st_mode) and now - info.st_mtime >= MAX_IDLE
+
+    for parent, prefix in ((directory, ''), (state, _LOCK_PREFIX)):
+        for name in os.listdir(parent):
+            if not re.fullmatch(prefix + '[0-9a-f]{64}', name):
+                continue
+            key = name[len(prefix):]
+            try:
+                if expired(parent, name):
+                    with _session_lock(state, key, wait=False):
+                        if expired(parent, name):
+                            os.unlink(name, dir_fd=parent)
+            except (OSError, SessionStorageError):
+                continue  # Busy, already removed or inaccessible to this callback.
+
+
+def _consume(directory, key, expected, now):
+    try:
+        info = os.stat(key, dir_fd=directory, follow_symlinks=False)
+    except FileNotFoundError:
+        return False
+    try:
+        if not stat.S_ISREG(info.st_mode) or not 0 <= now - info.st_mtime < MAX_IDLE:
+            return False
+        fd = os.open(key, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        with os.fdopen(fd, 'rb') as stream:
+            return os.path.samestat(info, os.fstat(fd)) and stream.read(len(expected) + 1) == expected
+    finally:
+        os.unlink(key, dir_fd=directory)
+
+
+@contextmanager
+def evidence(config, name, agent, generation, event, stream):
+    """Consume success before lookup, committing it again only on normal return."""
     data = json.load(stream)
     if not isinstance(data, dict):
         raise Error('Invalid hook input')
@@ -100,45 +175,42 @@ def evidence(config, name, agent, generation, event, stream):
     if not isinstance(session, str) or not session.strip():
         raise Error('Missing session identity')
     config = config.expanduser().resolve()
-    directory = config.parent / (config.name + '.state') / 'instruction-sessions'
-    if directory.resolve() != directory:
-        raise SessionStorageError('Redirected session storage')
-    directory.mkdir(mode=0o700, exist_ok=True)
-    fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        info = os.fstat(fd)
-        if info.st_uid != os.getuid() or info.st_mode & 0o077:
-            raise SessionStorageError('Session storage must be private')
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        key = sha256(json.dumps([str(config), name, agent, session]).encode()).hexdigest()
-        path = directory / key
-        expected = sha256(json.dumps([key, generation]).encode()).digest()
-        now = time.time()
-        fresh = event == 'SessionStart' and source == 'startup'
-        valid = False
+    key = sha256(json.dumps([str(config), name, agent, session]).encode()).hexdigest()
+    binding = json.dumps([key, generation]).encode()
+    with ExitStack() as stack:
+        state = os.open(config.parent / (config.name + '.state'), os.O_DIRECTORY | os.O_NOFOLLOW)
+        stack.callback(os.close, state)
         try:
-            info = path.lstat()
-            if (not fresh and stat.S_ISREG(info.st_mode) and info.st_size == len(expected)
-                    and 0 <= now - info.st_mtime < MAX_IDLE):
-                valid = path.read_bytes() == expected
-        except FileNotFoundError:
-            pass
-        finally:
-            path.unlink(missing_ok=True)
+            lock = stack.enter_context(_session_lock(state, key))
+            token = os.pread(lock, _TOKEN_SIZE + 1, 0)
+            os.ftruncate(lock, 0)
+        except (OSError, SessionStorageError):
+            # If the lock itself is unusable, invalidate the other half instead.
+            with _session_directory(state) as directory, suppress(FileNotFoundError):
+                os.unlink(key, dir_fd=directory)
+            raise
+
+        # A failed or killed check leaves no matching pair, even if the
+        # evidence directory is unsafe and we cannot touch its contents.
+        directory = stack.enter_context(_session_directory(state))
+        now = time.time()
+        expected = sha256(binding + token).digest()
+        valid = _consume(directory, key, expected, now) and len(token) == _TOKEN_SIZE
         if event_name != event or (event == 'SessionStart' and source not in ('startup', 'resume', 'compact', 'clear')):
             raise Error('Unknown session transition')
-        if fresh:
-            for old in directory.iterdir():
-                if re.fullmatch('[0-9a-f]{64}', old.name):
-                    saved = old.lstat()
-                    if stat.S_ISREG(saved.st_mode) and now - saved.st_mtime >= MAX_IDLE:
-                        old.unlink()
+        if event == 'SessionStart' and source == 'startup':
+            _prune_sessions(state, directory, now)
         elif not valid:
             raise MissingEvidence('No valid startup check')
         yield
-        atomic_write(path, expected)
-    finally:
-        os.close(fd)
+
+        _check_directory(state, directory)
+        token = os.urandom(_TOKEN_SIZE)
+        fd = os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=directory)
+        with os.fdopen(fd, 'wb') as output:
+            output.write(sha256(binding + token).digest())
+        if os.write(lock, token) != len(token):
+            raise OSError('Incomplete session token')
 
 
 @dataclass
@@ -207,8 +279,8 @@ class InstructionCheck:
                    'Another AEM operation may also have interrupted the check.')
         if isinstance(exc, SessionStorageError):
             message = (f'AEM instruction check failed for {name} in {self.agent} (session storage not private). '
-                       'Make instruction-sessions in the AEM state directory a directory owned by you, '
-                       'without group or other access and not redirected, then start a fresh session.')
+                       'Check instruction-sessions and the instruction-session-* lock files in the AEM state directory. '
+                       'They must be owned by you, without group or other access or redirects. Start a fresh session.')
         elif isinstance(exc, MissingEvidence):
             message = (f'AEM instruction check failed for {name} in {self.agent} (no valid startup check). '
                        'An earlier check in this session failed, its evidence expired, or the session '

@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import tomlkit
 
+from agent_env_man.instruction_policy import SessionStorageError, evidence
 from agent_env_man.model import Config
 from agent_env_man.storage import State, lock
 from test_setup import SetupFixture
@@ -149,8 +150,12 @@ class InstructionPolicy(SetupFixture):
         self.assertEqual(self.invoke()['decision'], 'block')
         self.invoke('SessionStart')
         os.utime(path, (1, 1))
+        guard, = self.directory.glob('instruction-session-*')
+        self.assertEqual(guard.stat().st_mode & 0o777, 0o600)
+        os.utime(guard, (1, 1))
         self.invoke('SessionStart', 'other')
         self.assertFalse(path.exists())
+        self.assertFalse(guard.exists())
         self.assertEqual(self.invoke()['decision'], 'block')
         self.assertEqual(self.invoke(session=None)['decision'], 'block')
         self.assertFalse(self.invoke('SessionStart', 'fork', 'fork')['continue'])
@@ -164,8 +169,64 @@ class InstructionPolicy(SetupFixture):
         self.assertIn('session storage not private', self.invoke()['reason'])
         self.assertIn('session storage not private', self.invoke('SessionStart', 'new')['stopReason'])
         self.cache.chmod(0o700)
+        self.assertEqual(self.invoke().get('decision'), 'block')
         self.invoke('SessionStart', 'new')
         self.assertEqual(self.invoke(session='new'), {})
+
+    def test_redirected_storage_invalidates_only_the_checked_session(self):
+        self.install()
+        self.invoke('SessionStart')
+        self.invoke('SessionStart', 'other')
+        saved = self.directory / 'original'
+        self.cache.rename(saved)
+        self.cache.symlink_to(saved, target_is_directory=True)
+        before = {p.name: p.read_bytes() for p in saved.iterdir()}
+        self.assertIn('session storage not private', self.invoke('SessionStart')['stopReason'])
+        self.assertEqual({p.name: p.read_bytes() for p in saved.iterdir()}, before)
+        self.cache.unlink()
+        saved.rename(self.cache)
+        self.assertEqual(self.invoke().get('decision'), 'block')
+        self.assertEqual(self.invoke(session='other'), {})
+        self.assertIn('hookSpecificOutput', self.invoke('SessionStart'))
+        self.assertEqual(self.invoke(), {})
+
+    def test_session_lock_failure_invalidates_prior_success(self):
+        self.install()
+        self.invoke('SessionStart')
+        guard, = self.directory.glob('instruction-session-*')
+        guard.chmod(0o644)
+        self.assertEqual(self.invoke()['decision'], 'block')
+        guard.chmod(0o600)
+        self.assertEqual(self.invoke().get('decision'), 'block')
+
+    def test_storage_redirected_during_lookup_cannot_receive_evidence(self):
+        record = self.install()
+        self.invoke('SessionStart')
+        saved = self.directory / 'original'
+        target = self.directory / 'redirected'
+        target.mkdir(mode=0o700)
+        data = io.StringIO(json.dumps({'session_id': 'one', 'hook_event_name': 'UserPromptSubmit'}))
+        with self.assertRaises(SessionStorageError):
+            with evidence(self.config, 'personal', 'codex', record['hook_generation'], 'UserPromptSubmit', data):
+                self.cache.rename(saved)
+                self.cache.symlink_to(target, target_is_directory=True)
+        self.assertEqual(list(target.iterdir()), [])
+        self.cache.unlink()
+        saved.rename(self.cache)
+        self.assertEqual(self.invoke()['decision'], 'block')
+
+    def test_independent_prompt_completes_during_another_sessions_lookup(self):
+        record = self.install()
+        self.invoke('SessionStart')
+        self.invoke('SessionStart', 'other')
+        data = io.StringIO(json.dumps({'session_id': 'one', 'hook_event_name': 'UserPromptSubmit'}))
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            with evidence(self.config, 'personal', 'codex', record['hook_generation'], 'UserPromptSubmit', data):
+                same = pool.submit(self.invoke, record=record)
+                other = pool.submit(self.invoke, session='other', record=record)
+                self.assertEqual(other.result(timeout=5), {})
+                self.assertFalse(same.done())
+            self.assertEqual(same.result(timeout=5), {})
 
     def test_snapshot_lock_and_recovery(self):
         self.install()
