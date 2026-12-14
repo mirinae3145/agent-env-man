@@ -213,6 +213,34 @@ class InstructionPolicy(SetupFixture):
         self.assertFalse(self.invoke('SessionStart', record=old)['continue'])
         self.assertEqual(self.invoke()['decision'], 'block')
 
+    def test_retiring_changed_or_removed_prompt_group_requires_replace(self):
+        record = self.install()
+        hooks = Path(record['target'])
+        # The client update that ends verified support must not trap the policy.
+        self.client.write_text('#!/bin/sh\necho codex-cli 0.178.0\n')
+        doc = json.loads(hooks.read_text())
+        doc['hooks']['UserPromptSubmit'] = []
+        hooks.write_text(json.dumps(doc))
+        self.policy('warn')
+        self.assertIn('--replace', self.run_cli('apply', '--item', 'personal:entry', code=1))
+        self.assertEqual(json.loads(hooks.read_text()), doc)
+        self.run_cli('apply', '--item', 'personal:entry', '--replace')
+        self.assertEqual(json.loads(hooks.read_text())['hooks']['UserPromptSubmit'], [])
+        self.assertEqual(self.state()['items']['personal:hook']['on_unavailable'], 'warn')
+
+        self.client.write_text('#!/bin/sh\necho codex-cli 0.177.4\n')
+        record = self.install()
+        self.run_cli('detach', 'personal:entry')
+        doc = json.loads(hooks.read_text())
+        handler = doc['hooks']['UserPromptSubmit'][0]['hooks'][0]
+        handler['timeout'] = 30
+        hooks.write_text(json.dumps(doc))
+        self.policy(None)
+        self.run_cli('apply', '--item', 'personal:entry', '--reattach', code=1)
+        self.run_cli('apply', '--item', 'personal:entry', '--reattach', '--replace')
+        self.assertEqual(json.loads(hooks.read_text())['hooks']['UserPromptSubmit'], [])
+        self.assertFalse(self.state()['items']['personal:hook'].get('detached'))
+
     def test_concurrent_submissions_and_interrupted_downgrade(self):
         old = self.install()
         self.invoke('SessionStart')

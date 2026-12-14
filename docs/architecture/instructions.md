@@ -20,7 +20,8 @@ Prompt rejection adds two requirements.
 
 - **Preflight** must establish that the client version runs startup first and rejects prompt hook failures, including malformed JSON.
   Reject the whole selection before installing anything if a destination lacks verified support.
-- **Downgrade** can retire only the unchanged, owned prompt group in the same hook file transaction.
+- **Downgrade** retires the owned prompt group in the same hook file transaction.
+  A changed or removed group requires explicit replacement, so a client update cannot leave the policy unchangeable.
 
 For copy mode, the entry points inside the installed directory; preserve its delivery source separately from its link destination.
 Preflight validates the original payload before the installed copy exists.

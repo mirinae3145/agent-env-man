@@ -155,9 +155,16 @@ def render(path: Path, marker: str, desired: dict, old: dict | None, *, adopt=Fa
     if retired == {'UserPromptSubmit'} and old.get('on_unavailable') == 'block_prompt':
         indices = matching(doc, marker, marker_field=marker_field, event='UserPromptSubmit')
         groups = doc.get('hooks', {}).get('UserPromptSubmit', [])
-        if len(indices) != 1 or groups[indices[0]] != previous['UserPromptSubmit']:
-            raise Error('Managed prompt hook changed or disappeared; reconcile before changing policy')
-        del groups[indices[0]]
+        if len(indices) > 1:
+            raise Error("Duplicate AEM hook markers; reconcile hook configuration before applying")
+        # Like a kept event, a changed or removed owned group needs explicit
+        # replacement. Without it, a client update that drops the verified
+        # version would leave no way back from block_prompt.
+        if (exists(path) and not replace
+                and (not indices or groups[indices[0]] != previous['UserPromptSubmit'])):
+            raise Error('Managed prompt hook changed or disappeared; select its entry with --replace to retire it')
+        if indices:
+            del groups[indices[0]]
     elif retired:
         raise Error('Saved AEM hook events are no longer supported; preserve and reconcile their ownership')
     for event, desired_group in wanted.items():
