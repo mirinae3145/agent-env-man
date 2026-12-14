@@ -80,7 +80,7 @@ Prompt rejection therefore needs a successful fresh startup and a new readable e
 Keep disposable evidence separate from ownership and bind it to the configuration, instance, bundle, hook generation and host session.
 Clear it before checking and restore it only after the lock or snapshot checks succeed.
 
-After a failed lookup, prompt rejection continues until repair and a fresh session.
+After a failed startup or prompt lookup, including one that concurrent AEM work interrupted, prompt rejection continues until a fresh session.
 Child creation and work outside prompt submission remain outside this guarantee.
 The beta series preserves these responses for omitted policies.
 

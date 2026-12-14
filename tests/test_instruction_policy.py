@@ -95,7 +95,8 @@ class InstructionPolicy(SetupFixture):
                 self.assertEqual(set(result), {'systemMessage', 'hookSpecificOutput'})
                 self.assertEqual(result['hookSpecificOutput']['hookEventName'], event)
                 self.assertEqual(result['systemMessage'], result['hookSpecificOutput']['additionalContext'])
-                self.assertIn('aem locate personal --agent ' + agent, result['systemMessage'])
+                self.assertIn('for personal in ' + agent, result['systemMessage'])
+                self.assertIn('aem status', result['systemMessage'])
                 self.assertNotIn(str(self.root), result['systemMessage'])
         self.assertFalse(self.cache.exists())
 
@@ -112,6 +113,9 @@ class InstructionPolicy(SetupFixture):
         saved = self.state()
         self.assertEqual(self.invoke()['decision'], 'block')
         self.entry.unlink()
+        # The failure message sends users to status, which must show the cause.
+        entry, = (r for r in self.run_cli('status')['items'] if r['item'] == 'personal:entry')
+        self.assertEqual(entry['status'], 'unavailable')
         self.assertFalse(self.invoke('SessionStart')['continue'])
         self.assertIn('Child creation', self.invoke('SubagentStart')['systemMessage'])
         for _ in range(2):
@@ -150,6 +154,18 @@ class InstructionPolicy(SetupFixture):
         self.assertEqual(self.invoke()['decision'], 'block')
         self.assertEqual(self.invoke(session=None)['decision'], 'block')
         self.assertFalse(self.invoke('SessionStart', 'fork', 'fork')['continue'])
+
+    def test_missing_evidence_and_shared_storage_name_their_cause(self):
+        self.install()
+        self.assertIn('no valid startup check', self.invoke()['reason'])
+        self.invoke('SessionStart')
+        # Status cannot show storage permissions, so the message must.
+        self.cache.chmod(0o755)
+        self.assertIn('session storage not private', self.invoke()['reason'])
+        self.assertIn('session storage not private', self.invoke('SessionStart', 'new')['stopReason'])
+        self.cache.chmod(0o700)
+        self.invoke('SessionStart', 'new')
+        self.assertEqual(self.invoke(session='new'), {})
 
     def test_snapshot_lock_and_recovery(self):
         self.install()

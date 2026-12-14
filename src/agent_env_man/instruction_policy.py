@@ -73,6 +73,14 @@ def readable_entry(path, expected):
 MAX_IDLE = 30 * 86400
 
 
+class SessionStorageError(Error):
+    """Evidence storage is redirected or not private; status does not inspect it."""
+
+
+class MissingEvidence(Error):
+    """The session has no current startup success to build on."""
+
+
 @contextmanager
 def evidence(config, name, agent, generation, event, stream):
     """Consume success before lookup, committing it again only on normal return.
@@ -94,13 +102,13 @@ def evidence(config, name, agent, generation, event, stream):
     config = config.expanduser().resolve()
     directory = config.parent / (config.name + '.state') / 'instruction-sessions'
     if directory.resolve() != directory:
-        raise Error('Redirected session storage')
+        raise SessionStorageError('Redirected session storage')
     directory.mkdir(mode=0o700, exist_ok=True)
     fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         info = os.fstat(fd)
         if info.st_uid != os.getuid() or info.st_mode & 0o077:
-            raise Error('Session storage must be private')
+            raise SessionStorageError('Session storage must be private')
         fcntl.flock(fd, fcntl.LOCK_EX)
         key = sha256(json.dumps([str(config), name, agent, session]).encode()).hexdigest()
         path = directory / key
@@ -126,7 +134,7 @@ def evidence(config, name, agent, generation, event, stream):
                     if stat.S_ISREG(saved.st_mode) and now - saved.st_mtime >= MAX_IDLE:
                         old.unlink()
         elif not valid:
-            raise Error('No valid startup check')
+            raise MissingEvidence('No valid startup check')
         yield
         atomic_write(path, expected)
     finally:
@@ -192,11 +200,24 @@ class InstructionCheck:
             name = identifier(self.name)
         except Error:
             name = 'invalid-bundle'
+        # Point to status, not locate: locate skips the entry and hook checks
+        # that fail here. Concurrent AEM work fails a check too, with nothing to repair.
         message = (f'AEM instruction check failed for {name} in {self.agent} ({self.problem}). '
-                   f'Run aem locate {name} --agent {self.agent}, repair the installation and start a fresh session.')
-        if self.problem == 'recovery pending':
-            message = (f'AEM could not verify {name} in {self.agent} during recovery. '
-                       'Inspect aem status before aem recover, then start a fresh session.')
+                   'Run aem status, repair any reported problem and start a fresh session. '
+                   'Another AEM operation may also have interrupted the check.')
+        if isinstance(exc, SessionStorageError):
+            message = (f'AEM instruction check failed for {name} in {self.agent} (session storage not private). '
+                       'Make instruction-sessions in the AEM state directory a directory owned by you, '
+                       'without group or other access and not redirected, then start a fresh session.')
+        elif isinstance(exc, MissingEvidence):
+            message = (f'AEM instruction check failed for {name} in {self.agent} (no valid startup check). '
+                       'An earlier check in this session failed, its evidence expired, or the session '
+                       'started before this hook. Run aem status, repair any reported problem '
+                       'and start a fresh session.')
+        elif self.problem == 'recovery pending':
+            message = (f'AEM could not verify {name} in {self.agent} while a transaction was pending recovery. '
+                       'Wait for running AEM operations, inspect aem status before aem recover, '
+                       'then start a fresh session.')
         if self.event == 'UserPromptSubmit':
             result = adapter.block_prompt(message)
         elif self.strict and self.event == 'SessionStart' and adapter.stop_on_start_failure:

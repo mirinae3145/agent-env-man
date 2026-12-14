@@ -102,15 +102,16 @@ Under `warn`, AEM sends model context and a user message whose visibility depend
 A child hook cannot stop child creation.
 
 With `block_prompt`, Codex also runs a synchronous `UserPromptSubmit` check even when update automation is off.
-A failed entry check invalidates the session.
-Repair the installation outside that session, verify it with `aem locate personal --agent codex` and start fresh.
+A failed startup or prompt check invalidates the session, including one that concurrent AEM work interrupted.
+Outside that session, run `aem status`, repair any problem it reports and start fresh.
 Resubmit deliberately because AEM never replays a blocked request.
 If the hook process cannot run, only that submission is known to be blocked.
 
 Codex cannot receive an AEM response if the interpreter is missing or the hook is disabled or untrusted.
 Verify registration and trust through `/hooks`.
 Keep the machine file and state directory, including after detach.
-For manual diagnostics, run `aem locate personal`.
+For manual diagnostics, run `aem status`.
+`aem locate personal` shows the saved locations but not whether the entry passes the callback's checks.
 
 ```text
 Codex loads the original instructions through ~/.codex/AGENTS.md
