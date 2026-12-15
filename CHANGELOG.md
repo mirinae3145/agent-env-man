@@ -7,19 +7,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.0-beta.8] &mdash; 2026-12-15
+
+Git tag `v2.0.0-beta.8` corresponds to Python package version `2.0.0b8`.
+This release is based on `v2.0.0-beta.7`.
+
 ### Added
 
-- **Instruction availability** can warn the user and model or reject prompts on Codex CLI 0.177.4 with `instructions.NAME.on_unavailable`.
-  Upgrade all catalog readers before enabling it, apply the entry and review hook trust.
-  Before downgrading, remove the field and reapply with the newer AEM.
-  Check retained detached hooks separately.
+- **Instruction availability** is configurable per bundle with `instructions.NAME.on_unavailable`.
+  With `warn`, Codex and Claude Code callbacks return a user message and model context when a session or subagent start check fails.
+  If AEM cannot read the saved policy, the [beta failure responses](docs/commands/automation.md#agent-hook) still apply.
+- **Prompt blocking** with `block_prompt` requires Codex CLI 0.177.4 on PATH during preview and installation.
+  The hook rejects submissions after a failed startup or prompt check until a fresh session succeeds.
+  This applies only to prompts that reach the trusted hook.
+  Child creation and autonomous work can continue.
+- **Instruction hook reports** in `aem --json apply` show the previous and requested policies and any prompt hook removal.
+  `aem --json status` reports registration and distinguishes the installed policy from the catalog request when available.
+
+Upgrade all catalog readers before adding the field, then apply the entry and review hook trust.
+Before downgrading, remove the field and reapply with the newer AEM.
+Check detached hooks separately as described in the [migration procedure](docs/instruction-bundles/install.md#changing-the-availability-policy).
 
 ### Changed
 
-- **Instruction callbacks** check that the installed entry can be opened for reading.
-  Omission preserves beta behavior until the first 2.0 release candidate or final, when existing callbacks default to `warn` immediately.
-  Codex then loses the startup turn stop request and Claude Code switches from stderr and exit 2 to JSON and exit 0.
-  Follow the [migration procedure](docs/instruction-bundles/install.md#changing-the-availability-policy) for `block_prompt` and its limits.
+- **Instruction callbacks** now open the installed entry for reading and recheck the managed global link during lookup.
+  Omitting `on_unavailable` keeps the previous failure responses throughout the beta series.
+
+At the first 2.0 release candidate or final, upgrading AEM alone will switch callbacks with no explicit policy to `warn`.
+AEM will no longer ask Codex to stop the startup turn.
+Claude Code callbacks will switch from stderr and exit 2 to JSON and exit 0.
 
 ## [2.0.0-beta.7] &mdash; 2026-12-03
 
@@ -668,7 +684,8 @@ See [Removed interfaces and existing installations](docs/removed-interfaces.md) 
 - Linux/WSL and native Windows path handling, with Python 3.11 or later and Git required.
 - Legacy source-local `links.conf` delivery and partial Codex configuration merging, retained alongside the initial catalog workflow.
 
-[Unreleased]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.7...HEAD
+[Unreleased]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.8...HEAD
+[2.0.0-beta.8]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.7...v2.0.0-beta.8
 [2.0.0-beta.7]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.6...v2.0.0-beta.7
 [2.0.0-beta.6]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.5...v2.0.0-beta.6
 [2.0.0-beta.5]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.4...v2.0.0-beta.5
