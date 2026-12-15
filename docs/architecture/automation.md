@@ -67,6 +67,8 @@ Keep shared-checkout validation and live-link side effects intact, including exc
 
 Package-declared sources held at `check` are fetched and their selected skills and directories applied at the current revision, without preparing or advancing the checkout.
 A missing checkout stays `not-prepared`, and a failed fetch fails the run without stopping delivery of other sources.
+An item declared after preparation also stays `not-prepared` without a recorded branch or a payload at the current revision.
+Applying it would fail the shared apply of every source in the run.
 When another item's `sync` advances the same checkout in the run, skip that fetch-only check, because its pending-revision notice would contradict the reported move.
 
 ### Unsupported payloads and failures

@@ -114,9 +114,10 @@ def full_content(manager, timeout, *, dry_run=False):
     directories to advance. Otherwise it is fetched, and selected skills
     and directories are applied at the current checkout revision. A missing
     checkout stays unprepared, because a fresh clone could describe a package
-    version this machine never installed. Their instructions and settings
-    are never installed or applied here, although a linked instruction
-    follows a checkout that another item's sync policy advances.
+    version this machine never installed. So does an item declared after
+    preparation that the current revision cannot provide. Their instructions
+    and settings are never installed or applied here, although a linked
+    instruction follows a checkout that another item's sync policy advances.
     """
     bindings = manager.config.sources
     policies = manager.config.full_update_policies()
@@ -140,7 +141,7 @@ def full_content(manager, timeout, *, dry_run=False):
         packaged = manager.config.package(name) is not None and (not sync or name in held_sync)
         if packaged:
             checks.append(name)
-            if not source.path.is_dir():
+            if not prepared(manager, source):
                 continue
         declarations = manager.config.declarations(source)
         shared = next((item for item in declarations if item.shared_bundle), None)
@@ -204,6 +205,26 @@ def full_content(manager, timeout, *, dry_run=False):
     return {**report, 'status': 'completed'}, False
 
 
+def prepared(manager, source):
+    """Whether a held binding can be fetched and applied at the current revision.
+
+    Held checkouts are neither prepared nor advanced. A missing checkout, a
+    binding declared after preparation without a recorded branch, or a new
+    skill or directory whose payload exists only upstream therefore waits for
+    an explicit bootstrap or update; applying it would fail the shared apply
+    for every source in the run.
+    """
+    if not source.path.is_dir():
+        return False
+    try:
+        manager.delivery_source(source)
+    except Error:
+        return False
+    records = manager.state.data['items']
+    return all(item.source.exists() for item in manager.config.declarations(source)
+               if item.kind in ('skill', 'directory') and item.key not in records)
+
+
 def check_packages(manager, names, timeout):
     """Fetch package-declared sources without advancing them, reporting drift."""
     from .git_source import Git, now
@@ -215,7 +236,7 @@ def check_packages(manager, names, timeout):
     for name in names:
         row = {'source': name}
         try:
-            if not sources[name].path.is_dir():
+            if not prepared(manager, sources[name]):
                 # Unprepared sources wait for an explicit bootstrap or update.
                 row['status'] = 'not-prepared'
             else:

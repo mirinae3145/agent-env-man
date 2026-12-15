@@ -166,6 +166,40 @@ class SourcePackages(unittest.TestCase):
         self.assertNotIn('held_sync', report)
         self.assertIn({'source': 'alpha', 'reason': 'detached'}, report['excluded'])
 
+    def test_full_mode_defers_held_item_declared_after_preparation(self):
+        for branch in (None, 'main'):
+            with self.subTest(branch=branch):
+                self.setUp()
+                other = self.repository('other-tools', 'skills/other')
+                self.catalog_sources['other'] = {'type': 'git', 'repository': str(other)}
+                self.skills['other'] = {'subdir': 'skills/other', 'source': 'other', 'install': {'mode': 'copy'}}
+                if branch:
+                    self.catalog_sources['report']['branch'] = branch
+                self.copy_mode()
+                self.declare()
+                self.bootstrap()
+                self.run_cli('apply')
+                head = self.checkout_head()
+                folder = self.repo / 'skills/beta'
+                folder.mkdir()
+                (folder / 'SKILL.md').write_text('---\nname: beta\ndescription: New\n---\n\nBody\n', encoding='utf-8')
+                self.commit(self.repo)
+                descriptor = other / 'skills/other/SKILL.md'
+                descriptor.write_text(descriptor.read_text() + 'Other change\n', encoding='utf-8')
+                self.commit(other)
+                self.skills['beta'] = {'subdir': 'skills/beta', 'source': 'report', 'install': {'mode': 'copy'},
+                                       'update': {'action': 'sync'}}
+                self.declare()
+                report, failed = automation.full_content(self.manager(), 30)
+                self.assertFalse(failed, report)
+                self.assertEqual(self.checkout_head(), head)
+                self.assertEqual(report['held_sync'], {'beta': ['report']})
+                rows = {row['source']: row for row in report['check']}
+                self.assertEqual(rows['beta']['status'], 'not-prepared')
+                self.assertEqual(rows['report']['remote_relation'], 'behind')
+                self.assertFalse((self.destination / 'beta').exists())
+                self.assertIn('Other change', (self.destination / 'other/SKILL.md').read_text())
+
     def test_manual_directory_holds_sync_even_before_installation(self):
         self.copy_mode()
         self.skills['report']['update'] = {'action': 'sync', 'trigger': ['agent-start']}
