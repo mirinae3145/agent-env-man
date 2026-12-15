@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **Package sources** now require `sync` on every skill and directory sharing that checkout on the machine before automation can advance it.
+  Items detached at every destination are exempt.
+  Previously a single `sync` could change links for items left at `check`.
+  To keep automatic updates, [select `sync` for each item](docs/automation/policies.md#configure-events), including those with empty triggers.
+  For a one-time update, use `aem update source:NAME` and reinstall the package outside AEM.
+- **Automatic update reports** name the items holding a requested `sync` in previews and results.
+  Startup reports an incoming package revision once per checkout.
+
 ## [2.0.0-beta.8] &mdash; 2026-12-15
 
 Git tag `v2.0.0-beta.8` corresponds to Python package version `2.0.0b8`.

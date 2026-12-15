@@ -142,8 +142,9 @@ AEM does not install, build, or detect the package.
 Installation methods differ by ecosystem, and running them would add external effects that AEM does not own or roll back.
 Instead, AEM keeps declared checkouts from moving without the user's attention and reports when they move:
 
-- **Automatic updates**: Declared sources default to the `check` action, and automation never advances them unless a skill or directory policy selects `sync`.
-  Full mode fetches them and applies their skills and directories at the current revision.
+- **Automatic updates**: A skill or directory defaults to `check` and can hold the whole checkout because all live links see the same revision.
+  Advancement requires an eligible `sync` and [agreement across the bound skills and directories](automation.md#automatic-update-contracts).
+  When held, full mode fetches the source and applies eligible skills and directories at the current revision.
   It does not clone a missing checkout, because a fresh clone could describe a package version the machine never installed.
 - **Instructions and settings**: Neither has an automatic action here, so automation never advances the checkout for them or applies them; automatic settings updates only fetch declared sources.
   A linked instruction still follows the checkout when a selected `sync` advances it, as [link visibility](#delivery-and-link-visibility) requires.

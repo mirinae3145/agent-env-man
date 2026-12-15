@@ -69,6 +69,8 @@ def auto(runtime, trigger, item, dry_run):
     """Run due skill and directory policies for an external event.
 
     --item selects catalog names; omission considers all their policies.
+    On package sources, even unselected check policies hold the checkout
+    unless all their targets are detached. A held sync only fetches.
     Sources must be prepared. External directory checks do not fetch;
     sync applies their local contents. --dry-run is offline.
     """

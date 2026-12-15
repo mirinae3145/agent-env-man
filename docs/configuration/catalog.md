@@ -58,10 +58,15 @@ note = "Reinstall with: uv tool install --force ."
 ```
 
 AEM never builds, installs, or detects the package.
-A declaration changes the [update policy](#update-policies) default for the source's skills and directories to `check`, so automation never advances the checkout unless their policy selects `sync`.
-Installing the source's instructions or applying its settings takes an explicit command.
-A linked instruction still reads the shared checkout, so its content changes at once when a selected `sync` advances it.
-`update`, `sync`, automatic updates, and status then report a notice whenever they observe an incoming revision or move the checkout.
+A package declaration affects updates in these ways.
+
+- **Skills and directories** default to the [update action](#update-policies) `check`.
+  Automation can advance the checkout only when an eligible item requests `sync` and every other bound skill and directory also selects `sync`.
+  AEM omits an item from this decision only if all its destinations are detached.
+  Copies, new items and items skipped by a trigger, interval or selector still count.
+- **Instructions and settings** require explicit application.
+  A linked instruction still reads the shared checkout, so its content changes at once when the checkout advances.
+- **Notices** appear in `update`, `sync`, automatic updates and status when they observe an incoming revision or move the checkout.
 
 Items referencing the same source name share its checkout; different names have independent checkouts even with equal URLs.
 Git storage is `CHECKOUT_ROOT/.aem-repositories/NAME`, preserving the former named-repository path.
@@ -136,7 +141,8 @@ timeout = 5
 ```
 
 `check` fetches references without moving the checkout or installing targets.
-`sync` fast-forwards and applies each successful skill or directory independently.
+`sync` fast-forwards and applies each successful skill or directory independently unless a [package declaration](#sourcesname) holds the checkout.
+In that case, `policies` only fetches and `full` applies eligible items at the current revision.
 For an external directory, `check` validates local source availability without Git transport and reports `external-no-fetch`; `sync` validates and applies the local source.
 
 Each skill or directory records attempts before network access; failures and successes share its throttle across events.

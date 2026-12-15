@@ -5,7 +5,7 @@ Use the [automation guide](../automation.md) to select and configure a mode.
 
 ## Execution sequence
 
-`policies` is the backward-compatible default: tool, catalog, and skill policies run as before.
+The default `policies` mode runs independent tool, catalog, skill, directory and settings policies.
 `off` disables startup and event-driven automatic work.
 Explicit update, sync, catalog update, and self update commands remain available.
 `full` queues one sequential run after the requesting process exits:
@@ -16,12 +16,17 @@ Explicit update, sync, catalog update, and self update commands remain available
 
 For a newly declared skill in an existing shared checkout, full mode validates the skill against the fetched revision before advancing the checkout.
 It does not require the skill's path in the older local revision.
-Missing checkouts are still cloned and validated during preparation; standalone `bootstrap` never updates existing checkouts.
+Preparation clones and validates missing checkouts except when a [package source](../configuration/catalog.md#sourcesname) is held at `check`.
+Standalone `bootstrap` never updates existing checkouts.
 
 ## Schedule and eligibility
 
-Full mode uses one shared trigger list and attempt interval, replacing individual triggers, intervals, and check/sync actions for the run.
-Its schedule defaults are as follows:
+Full mode uses one shared trigger list and attempt interval.
+Individual actions still govern whether a [package checkout](../configuration/catalog.md#sourcesname) can advance.
+A held checkout is fetched and eligible skills and directories are applied at its current revision.
+Instructions and settings from package sources require explicit application.
+
+Full mode uses the following schedule defaults.
 
 | Schedule field | Full-mode default |
 | --- | --- |

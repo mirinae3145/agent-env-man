@@ -17,6 +17,12 @@ Dry run shows effective policies and due work without fetching or saving attempt
 Automatic execution never adopts conflicts, replaces local edits, or reattaches detached items.
 It exits `1` if any attempted item fails, otherwise `0`.
 
+On [package sources](../configuration/catalog.md#sourcesname), `--item` limits execution but other items can still hold the checkout.
+For a due `sync` held by one or more checks, `checkout_held_by` lists those item names in previews, results and saved attempts.
+The policy retains `action = "sync"`.
+A successful fetch reports `checked` and leaves installations untouched.
+When a package revision is pending, `package_source` identifies its named source so startup can report it once per checkout.
+
 Directory policy results use `directory: NAME` instead of `skill: NAME`, retaining the same policy and attempt fields.
 External directory checks report `external-no-fetch` without installing; sync validates and applies their local source without Git transport.
 Directories participate in agent-filtered apply, status, detach, and locate as common items; a directory that declares `agent` is selected by apply, status, and detach only for that destination, and locate still finds it by name.
@@ -134,6 +140,11 @@ Full attempt status can be `queued`, `continuing`, `completed`, `failed`, or `ca
 Continuation results contain a `stages` object with the tool outcome and, when reached, catalog and content outcomes.
 Terminal results include Unix `finished`, with `error` or `reason` on failure/cancellation.
 The content result includes selected `sources`, `excluded` consumers/reasons, and preparation/update/application outcomes when reached.
+
+When a package checkout is held, `held_sync` maps each affected `sync` item to the names holding it in content previews and results.
+The corresponding `check` rows list those names in `checkout_held_by`.
+Eligible skills and directories still apply at the local revision.
+
 The tool stage obeys the existing self-update release range; `off` skips it.
 The fresh installed CLI then updates only a Git-bound catalog before resolving declarations, preparing eligible sources, updating them, and applying only after delivery succeeds.
 Full runs can install new declarations, while preserving explicit manual exclusions, detached groups, conflict/recovery protections, and shared-link semantics.

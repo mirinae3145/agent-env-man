@@ -99,6 +99,112 @@ class SourcePackages(unittest.TestCase):
         self.assertEqual(status['remote_relation'], 'behind')
         self.assertEqual(status['package']['reinstall'], 'after-update')
 
+    def mixed_package(self, *, reverse=False):
+        self.copy_mode()
+        self.skills['alpha'] = dict(self.skills['report'])
+        self.skills['report']['update'] = {'policy': 'follow'}
+        if reverse:
+            self.skills = dict(reversed(self.skills.items()))
+        self.declare()
+        self.update_policy({'trigger': ['agent-start'], 'action': 'sync'}, {'follow': {'action': 'sync'}})
+        self.bootstrap()
+        self.run_cli('apply')
+        return self.checkout_head()
+
+    def test_mixed_actions_hold_checkout_and_brief_once(self):
+        head = self.mixed_package(reverse=True)
+        with patch.object(Git, 'fetch', side_effect=AssertionError('Unexpected fetch')):
+            preview = self.run_cli('auto', '--trigger', 'agent-start', '--item', 'report', '--dry-run')
+        self.publish_skill_change()
+        rows = self.run_cli('auto', '--trigger', 'agent-start')
+        self.assertEqual(self.checkout_head(), head)
+        self.assertEqual(preview[0]['checkout_held_by'], ['alpha'])
+        self.assertEqual([row['status'] for row in rows], ['checked', 'checked'])
+        self.assertEqual(rows[1]['policy']['action'], 'sync')
+        self.assertEqual(rows[1]['checkout_held_by'], ['alpha'])
+        self.assertEqual(startup_briefing(rows).count('incoming revision'), 1)
+        self.assertNotIn(NOTE, startup_briefing(rows))
+        self.assertNotIn('Published change', (self.destination / 'report/SKILL.md').read_text())
+        self.assertEqual(self.run_cli('status')['sources'][0]['remote_relation'], 'behind')
+        self.run_cli('sync')
+        self.assertNotEqual(self.checkout_head(), head)
+        self.assertIn('Published change', (self.destination / 'alpha/SKILL.md').read_text())
+
+    def test_throttled_check_holds_filtered_sync_until_detached(self):
+        head = self.mixed_package()
+        self.run_cli('auto', '--trigger', 'agent-start', '--item', 'alpha')
+        self.publish_skill_change()
+        row, = self.run_cli('auto', '--trigger', 'agent-start', '--item', 'report')
+        self.assertEqual(self.checkout_head(), head)
+        self.assertEqual(row['checkout_held_by'], ['alpha'])
+        self.run_cli('detach', 'alpha')
+        with patch('agent_env_man.updates.time.time', return_value=10 ** 10):
+            rows = self.run_cli('auto', '--trigger', 'agent-start')
+        self.assertEqual([row['status'] for row in rows], ['synced', 'detached'])
+        self.assertNotEqual(self.checkout_head(), head)
+        self.assertNotIn('Published change', (self.destination / 'alpha/SKILL.md').read_text())
+
+    def test_full_mixed_package_applies_current_revision_and_releases_after_detach(self):
+        head = self.mixed_package()
+        with patch.object(Git, 'fetch', side_effect=AssertionError('Unexpected fetch')):
+            preview, failed = automation.full_content(self.manager(), 30, dry_run=True)
+        self.assertFalse(failed, preview)
+        self.publish_skill_change()
+        report, failed = automation.full_content(self.manager(), 30)
+        self.assertFalse(failed, report)
+        self.assertEqual(self.checkout_head(), head)
+        self.assertEqual(preview['held_sync'], {'report': ['alpha']})
+        self.assertEqual(report['held_sync'], preview['held_sync'])
+        self.assertEqual(report['check'][0]['checkout_held_by'], ['alpha'])
+        self.assertEqual({row['item'] for row in report['apply']}, {'alpha', 'report'})
+        for name in self.skills:
+            self.assertNotIn('Published change', (self.destination / name / 'SKILL.md').read_text())
+        self.run_cli('detach', 'alpha')
+        report, failed = automation.full_content(self.manager(), 30)
+        self.assertFalse(failed, report)
+        self.assertNotEqual(self.checkout_head(), head)
+        self.assertNotIn('held_sync', report)
+        self.assertIn({'source': 'alpha', 'reason': 'detached'}, report['excluded'])
+
+    def test_manual_directory_holds_sync_even_before_installation(self):
+        self.copy_mode()
+        self.skills['report']['update'] = {'action': 'sync', 'trigger': ['agent-start']}
+        self.declare()
+        doc = tomlkit.parse(self.catalog.read_text())
+        doc['directories'] = {'manual': {'source': 'report', 'subdir': 'skills/report',
+                                        'install': {'root': 'skills', 'mode': 'copy'},
+                                        'update': {'trigger': [], 'action': 'check'}}}
+        self.catalog.write_text(tomlkit.dumps(doc))
+        self.bootstrap()
+        head = self.checkout_head()
+        self.publish_skill_change()
+        rows = self.run_cli('auto', '--trigger', 'agent-start')
+        self.assertEqual(self.checkout_head(), head)
+        self.assertEqual(rows[0]['checkout_held_by'], ['manual'])
+        self.assertEqual(rows[1]['status'], 'not-triggered')
+        report, failed = automation.full_content(self.manager(), 30)
+        self.assertFalse(failed, report)
+        self.assertEqual(report['held_sync'], {'report': ['manual']})
+        self.assertEqual(self.checkout_head(), head)
+        self.assertFalse((self.destination / 'manual').exists())
+        self.assertTrue((self.destination / 'report').exists())
+
+    def test_separate_package_sources_with_same_url_and_explicit_update(self):
+        self.copy_mode()
+        self.catalog_sources['independent'] = dict(self.catalog_sources['report'], package={})
+        self.skills['other'] = dict(self.skills['report'], source='independent', update={'action': 'sync'})
+        self.declare()
+        self.update_policy({'trigger': ['agent-start']})
+        self.bootstrap()
+        head = self.checkout_head()
+        self.publish_skill_change()
+        rows = self.run_cli('auto', '--trigger', 'agent-start')
+        self.assertEqual([row['status'] for row in rows], ['checked', 'synced'])
+        self.assertEqual(self.checkout_head(), head)
+        self.assertIn('Published change', (self.destination / 'other/SKILL.md').read_text())
+        self.run_cli('update', 'source:report')
+        self.assertNotEqual(self.checkout_head(), head)
+
     def test_no_notice_without_incoming_revision_or_declaration(self):
         self.copy_mode()
         self.declare()

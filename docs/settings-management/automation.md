@@ -21,10 +21,12 @@ timeout = 30
 ```
 
 In `policies` mode the omitted trigger defaults to `[]`; configure events to opt in.
-Settings always receive and then apply as one sync workflow; there is no check-only or receive-only automatic action.
 The policy accepts only `trigger`, `min_interval`, and `timeout`, and does not inherit skill defaults or named policies.
 Automatic policy runs require a prepared stage, persist attempts before delivery, and throttle failures as well as successes.
 Previews remain offline and do not write stages, actual files, or attempt records.
+
+On [package sources](../configuration/catalog.md#sourcesname), automation only checks for updates and leaves the stage and actual file unchanged.
+Other settings receive and then apply as one sync workflow.
 
 ## Full mode, failures, and exclusions
 
