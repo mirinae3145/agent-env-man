@@ -121,6 +121,38 @@ def package_notice(package, previous=None, revision=None):
     return result
 
 
+def fully_detached(manager, source):
+    """An uninstalled or still managed destination keeps its item's policy active."""
+    records = manager.state.data["items"]
+    return all(records.get(item.key, {}).get("detached")
+               for item in manager.config.declarations(source))
+
+
+def package_constraints(manager, policies, sources):
+    """Find the check items holding each package checkout before scheduling.
+
+    A manual, throttled or unselected item can still read the live checkout.
+    Only bound skills and directories have actions. A source name determines
+    the checkout path, so distinct bindings of the same URL stay independent.
+    """
+    # Avoid resolving every installation path just to compute the holds.
+    # Only a saved detach can exempt an otherwise bound policy.
+    candidates = {item.get("source_name") for item in manager.state.data["items"].values()
+                  if item.get("detached")}
+    holds, detached = {}, set()
+    for name, policy in policies.items():
+        if manager.config.package(name) is None:
+            continue
+        source = sources[name]
+        if name in candidates and fully_detached(manager, source):
+            detached.add(name)
+        elif policy["action"] == "check":
+            holds.setdefault(source.path, []).append(name)
+    for names in holds.values():
+        names.sort()
+    return holds, detached
+
+
 def run_updates(manager, trigger, names=(), *, dry_run=False):
     """Run due skills and directories independently under the configuration lock.
 
@@ -139,6 +171,7 @@ def run_updates(manager, trigger, names=(), *, dry_run=False):
         raise Error("Unknown catalog skill or directory selection")
     manager.state.ready()
     sources = manager.config.sources
+    holds, _ = package_constraints(manager, policies, sources)
     report, failed = [], False
     initial_revisions = {}
     fetch_cache = {}
@@ -151,8 +184,7 @@ def run_updates(manager, trigger, names=(), *, dry_run=False):
         current = time.time()
         if trigger not in policy["trigger"]:
             entry["status"] = "not-triggered"
-        elif all(manager.state.data["items"].get(item.key, {}).get("detached")
-                 for item in manager.config.declarations(sources[name])):
+        elif fully_detached(manager, sources[name]):
             entry["status"] = "detached"
         elif "last_attempt" in previous and current - previous["last_attempt"] < policy["min_interval"]:
             entry["status"] = "throttled"
@@ -160,6 +192,9 @@ def run_updates(manager, trigger, names=(), *, dry_run=False):
             entry["status"] = "planned"
         if entry["status"] != "planned":
             continue
+        holders = holds.get(sources[name].path) if policy["action"] == "sync" else None
+        if holders:
+            entry["checkout_held_by"] = holders
         if dry_run:
             continue
         # A failed earlier transaction can leave a recovery journal. Do not
@@ -167,6 +202,8 @@ def run_updates(manager, trigger, names=(), *, dry_run=False):
         manager.state.ready()
         source_state = manager.state.data["sources"].setdefault(name, {})
         attempt = {"last_attempt": current, "trigger": trigger, "action": policy["action"], "status": "running"}
+        if holders:
+            attempt["checkout_held_by"] = holders
         source_state["automation"] = attempt
         manager.state.save()
         try:
@@ -180,14 +217,14 @@ def run_updates(manager, trigger, names=(), *, dry_run=False):
                 if policy["action"] == "sync":
                     entry["apply"] = manager.apply([name], timeout=policy["timeout"])
                     entry["status"] = "synced"
-            elif policy["action"] == "check":
+            elif policy["action"] == "check" or holders:
                 git = Git(policy["timeout"], fetch_cache=fetch_cache)
                 revision = git.fetch(source)
                 source_state.update(last_fetch=now(), observed_revision=revision)
                 entry.update(status="checked", remote_relation=git.relation(source, revision=revision))
                 package = manager.config.package(name)
                 if package is not None and entry["remote_relation"] == "behind":
-                    entry.update(package_notice(package))
+                    entry.update(package_notice(package), package_source=source.path.name)
             else:
                 # Keep the first observed HEAD for shared checkouts: an earlier
                 # skill in this invocation may already have advanced the branch.
@@ -324,12 +361,16 @@ def startup_briefing(outcomes):
     A bounded list fits the existing startup hook's context allowance.
     """
     changes = []
+    pending = set()
     for outcome in outcomes:
         reinstall = outcome.get("package", {}).get("reinstall")
         if outcome.get("status") == "checked" and reinstall == "after-update":
             # Catalog notes stay out of hook context; aem status repeats them.
-            changes.append(f"{outcome.get('skill', outcome.get('directory'))}: "
-                           "incoming revision; update explicitly, then reinstall its package")
+            name = outcome.get("package_source") or outcome.get("skill", outcome.get("directory"))
+            if name in pending:
+                continue
+            pending.add(name)
+            changes.append(f"{name}: incoming revision; update explicitly, then reinstall its package")
             continue
         if outcome.get("status") != "synced":
             continue

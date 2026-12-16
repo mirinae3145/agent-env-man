@@ -109,9 +109,14 @@ Full mode requires installer-registered runtime paths even when tool updates are
 ### Full-mode eligibility and cancellation
 
 In full mode the implicit skill/directory trigger default becomes eligible for the full run, while explicitly declared trigger fields keep the existing precedence.
-A resulting explicit or inherited `[]` excludes a skill or directory; other trigger lists and per-item actions/intervals are replaced by the full-run schedule and prepare/update/apply behavior.
-Instruction groups with detached components are excluded together; remaining bundles participate without introducing instruction-specific policy tables.
+A resulting explicit or inherited `[]` excludes a skill or directory from execution.
+The full schedule replaces other trigger lists and per-item intervals.
+Per-item actions still determine whether a [package source](catalog.md#sourcesname) can advance, even for an item with empty triggers.
+
+Instruction groups with detached components are excluded together.
+Other bundles participate unless their source declares a package.
 A shared repository can still advance live links of excluded consumers.
+
 Local or unbound catalogs skip Git delivery and use the existing local declarations.
 Mode, schedule, legacy-field, or runtime changes cancel queued work; the fresh continuation also verifies the saved request binding before advancing content.
 

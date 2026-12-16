@@ -6,7 +6,9 @@ Collection, export, and publication require explicit operations.
 ## Automatic settings work
 
 Settings have independent per-item automatic schedules; never inherit skill defaults or named policies.
-Automatic settings work always receives shared changes and then applies the stage, stopping application on reception failure or conflicts.
+For [package sources](delivery.md#package-coupled-sources), settings automation only checks for updates.
+Otherwise it receives shared changes and then applies the stage, stopping application on reception failure or conflicts.
+
 Full device automation includes settings by default, preserving explicit empty-trigger exclusions and detached items, and uses the shared full-run clock.
 A shared checkout update by another consumer may change the source but must not activate or rewrite an unselected settings stage.
 Automatic settings application retains the ordinary field conflict checks and must never replace local edits or reattach detached items.

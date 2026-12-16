@@ -238,6 +238,32 @@ class ClaudeIntegration(SetupFixture):
         self.assertNotIn('reloadSkills', output)
 
 
+    def test_package_check_holds_until_last_target_detaches(self):
+        self.require_links()
+        self.setup_cli('--agent', 'claude', '--agent', 'codex')
+        doc = tomlkit.parse(self.catalog.read_text())
+        doc['sources']['report']['package'] = {}
+        doc['skills']['summary'] = dict(doc['skills']['report'])
+        doc['skills']['report']['update'] = {'action': 'sync'}
+        doc['updates'] = {'defaults': {'trigger': ['agent-start'], 'min_interval': 0}}
+        self.catalog.write_text(tomlkit.dumps(doc))
+        self.run_cli('bootstrap', self.catalog)
+        self.run_cli('apply')
+        self.run_cli('detach', 'summary', '--agent', 'codex')
+        target = self.claude / 'skills/summary/helper.py'
+        original = target.read_text()
+        (self.repo / 'skills/report/helper.py').write_text('Changed')
+        self.commit(self.repo)
+        output, _ = self.callback('startup', '--trigger', 'agent-start', '--agent', 'claude')
+        self.assertEqual(target.read_text(), original)
+        self.assertNotIn('reloadSkills', output)
+        self.assertEqual(output.count('incoming revision'), 1)
+        self.run_cli('detach', 'summary', '--agent', 'claude')
+        output, _ = self.callback('startup', '--trigger', 'agent-start', '--agent', 'claude')
+        self.assertIn('reloadSkills', output)
+        self.assertEqual(target.read_text(), original)
+        self.assertEqual((self.claude / 'skills/report/helper.py').read_text(), 'Changed')
+
     def shared_checkout_reload(self, *, mode="link", detached=False, fail_apply=False):
         self.require_links()
         self.setup_cli('--agent', 'claude', '--agent', 'codex')

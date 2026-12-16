@@ -2,7 +2,8 @@
 import time
 
 from .model import Error
-from .updates import TRIGGERS, policy_fields, run_updates, run_settings_updates
+from .updates import (TRIGGERS, package_constraints, policy_fields,
+                      run_updates, run_settings_updates)
 from . import catalog, self_update
 
 MODES = ('off', 'policies', 'full')
@@ -109,31 +110,38 @@ def full_content(manager, timeout, *, dry_run=False):
     an agent are excluded together if any component is detached, preventing
     hook selection from implicitly expanding into a preserved installation.
     Shared Git checkouts retain their ordinary cross-consumer link effects.
-    Package-declared sources without an explicit sync policy are never
-    advanced: they are fetched to report incoming revisions, and their skills
+    A package checkout needs agreement from all its managed skills and
+    directories to advance. Otherwise it is fetched, and selected skills
     and directories are applied at the current checkout revision. A missing
     checkout stays unprepared, because a fresh clone could describe a package
-    version this machine never installed. Their instructions and settings
-    are never installed or applied here, although a linked instruction
-    follows a checkout that another item's sync policy advances.
+    version this machine never installed. So does an item declared after
+    preparation that the current revision cannot provide. Their instructions
+    and settings are never installed or applied here, although a linked
+    instruction follows a checkout that another item's sync policy advances.
     """
-    policies = {**manager.config.full_update_policies(),
-                **manager.config.settings_update_policies(full=True)}
-    sources, items, excluded, checks, held, checkouts = [], [], [], [], [], {}
-    for name, source in manager.config.sources.items():
-        checkouts[name] = source.path
+    bindings = manager.config.sources
+    policies = manager.config.full_update_policies()
+    holds, detached = package_constraints(manager, policies, bindings)
+    held_sync = {}
+    policies = {**policies, **manager.config.settings_update_policies(full=True)}
+    sources, items, excluded, checks, held = [], [], [], [], []
+    for name, source in bindings.items():
         if name in manager.config._hooks:
             excluded.append({'source': name, 'reason': 'personal-hook-requires-explicit-apply'})
             continue
         if name in policies and policies[name]['trigger'] == ['manual']:
             excluded.append({'source': name, 'reason': 'manual'})
             continue
-        packaged = manager.config.package(name) is not None and policies.get(name, {}).get('action') != 'sync'
+        if name in detached:
+            excluded.append({'source': name, 'reason': 'detached'})
+            continue
+        sync = policies.get(name, {}).get('action') == 'sync'
+        if sync and source.path in holds:
+            held_sync[name] = holds[source.path]
+        packaged = manager.config.package(name) is not None and (not sync or name in held_sync)
         if packaged:
-            # Only an explicit sync policy may move a checkout that an
-            # externally installed package was built from.
             checks.append(name)
-            if not source.path.is_dir():
+            if not prepared(manager, source):
                 continue
         declarations = manager.config.declarations(source)
         shared = next((item for item in declarations if item.shared_bundle), None)
@@ -161,11 +169,13 @@ def full_content(manager, timeout, *, dry_run=False):
     # Updating a checkout for a sync item already reports its move, so a
     # fetch-only check of the same checkout would add a pending-revision
     # notice that the run itself makes obsolete.
-    advancing = {checkouts[name] for name in sources}
-    checks = [name for name in checks if checkouts[name] not in advancing]
+    advancing = {bindings[name].path for name in sources}
+    checks = [name for name in checks if bindings[name].path not in advancing]
     report = {'sources': sources, 'excluded': excluded}
     if checks:
         report['checked_sources'] = checks
+    if held_sync:
+        report['held_sync'] = held_sync
     if not sources and not checks:
         return {**report, 'status': 'skipped'}, False
     if items or held:
@@ -178,6 +188,9 @@ def full_content(manager, timeout, *, dry_run=False):
                 'notice': 'Local catalog only; content is checked again after catalog update.'}, False
     # Checks never change content, so their failures do not stop delivery.
     report['check'], check_failed = check_packages(manager, checks, timeout)
+    for row in report['check']:
+        if row['source'] in held_sync:
+            row['checkout_held_by'] = held_sync[row['source']]
     if sources:
         report['prepare'], failed = manager.prepare_skills(sources, timeout=timeout, defer_payloads=True)
         if failed:
@@ -192,6 +205,26 @@ def full_content(manager, timeout, *, dry_run=False):
     return {**report, 'status': 'completed'}, False
 
 
+def prepared(manager, source):
+    """Whether a held binding can be fetched and applied at the current revision.
+
+    Held checkouts are neither prepared nor advanced. A missing checkout, a
+    binding declared after preparation without a recorded branch, or a new
+    skill or directory whose payload exists only upstream therefore waits for
+    an explicit bootstrap or update; applying it would fail the shared apply
+    for every source in the run.
+    """
+    if not source.path.is_dir():
+        return False
+    try:
+        manager.delivery_source(source)
+    except Error:
+        return False
+    records = manager.state.data['items']
+    return all(item.source.exists() for item in manager.config.declarations(source)
+               if item.kind in ('skill', 'directory') and item.key not in records)
+
+
 def check_packages(manager, names, timeout):
     """Fetch package-declared sources without advancing them, reporting drift."""
     from .git_source import Git, now
@@ -203,7 +236,7 @@ def check_packages(manager, names, timeout):
     for name in names:
         row = {'source': name}
         try:
-            if not sources[name].path.is_dir():
+            if not prepared(manager, sources[name]):
                 # Unprepared sources wait for an explicit bootstrap or update.
                 row['status'] = 'not-prepared'
             else:

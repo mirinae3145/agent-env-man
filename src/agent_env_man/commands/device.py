@@ -136,7 +136,9 @@ def automation_command(runtime, trigger, dry_run):
     """Run or preview the selected device automation mode.
 
     Policies mode runs independent tool, catalog, skill, directory, and settings policies.
-    Settings always receive then apply; full also prepares new eligible items.
+    Full mode also prepares new eligible items. For package sources, all
+    skills and directories with targets still attached must select sync to
+    advance the checkout. Settings on those sources only check for updates.
     Collection, export, and publication remain explicit.
     """
     def operation(session):

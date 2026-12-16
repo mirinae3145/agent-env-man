@@ -14,6 +14,17 @@ For an item whose source declares a [package](delivery.md#package-coupled-source
 This selection exists only for skills and directories; instructions and settings from a declared source have no automatic action, so automation never advances the checkout for them or applies them.
 A linked instruction still follows a checkout that a selected `sync` advances.
 
+Before selecting due work, group the bound skills and directories by package source and apply these rules.
+
+- **Detach** excludes an item only when all its current destinations are detached.
+  Partial detach leaves another destination exposed, and new destinations have no detach record.
+- **Agreement** requires every remaining item to select `sync`.
+  Even implicit checks, copies and items excluded by trigger, throttle or selector hold the checkout when their action is `check`.
+  This keeps the decision independent of event timing and catalog order.
+- **Reporting** preserves the requested action and names the items holding a `sync` even in previews.
+  In policies mode a held `sync` fetches without applying, using its own attempt clock.
+  Group incoming package notices in the startup briefing by checkout while retaining independent item results.
+
 External callers supply `shell-start`, `agent-start`, or `interval` events to `auto`.
 
 - Policy configuration does not install hooks, modify shell profiles, register OS tasks, or imply an in-process scheduler.
@@ -54,8 +65,10 @@ Full mode opts in otherwise unconfigured skills but preserves explicit or inheri
 Prepare/update eligible sources before applying selected items, with no adoption, replacement, reattachment, deletion, publication, or hook trust granting.
 Keep shared-checkout validation and live-link side effects intact, including excluded consumers; document this boundary.
 
-Package-declared sources whose resolved action stays `check` are fetched and their selected skills and directories applied at the current revision, without preparing or advancing the checkout.
+Package-declared sources held at `check` are fetched and their selected skills and directories applied at the current revision, without preparing or advancing the checkout.
 A missing checkout stays `not-prepared`, and a failed fetch fails the run without stopping delivery of other sources.
+An item declared after preparation also stays `not-prepared` without a recorded branch or a payload at the current revision.
+Applying it would fail the shared apply of every source in the run.
 When another item's `sync` advances the same checkout in the run, skip that fetch-only check, because its pending-revision notice would contradict the reported move.
 
 ### Unsupported payloads and failures

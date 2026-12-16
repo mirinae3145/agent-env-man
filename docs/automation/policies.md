@@ -71,10 +71,34 @@ These policies behave as follows:
 - **External callers**: Without setup, external callers can invoke `aem auto --trigger shell-start`, `agent-start`, or `interval`.
   For `interval`, arrange an OS scheduler; AEM does not run a daemon.
 - **Preview**: Preview due work with `aem auto --trigger agent-start --dry-run`.
-- **Package sources**: Items whose source declares a [package](../configuration/catalog.md#sourcesname) default to `check`, and automation never advances their checkout unless their policy selects `sync`.
-  Full mode still applies their skills and directories at the current revision but does not clone a missing checkout.
-  Installing instructions or applying settings from such a source takes an explicit command, but a linked instruction follows the checkout that a selected `sync` advances.
-  An incoming revision is reported with a reinstall notice; after an explicit update, reinstall the package outside AEM.
+- **Package sources**: A [package source](../configuration/catalog.md#sourcesname) defaults to `check` for each skill and directory.
+  One `check` holds the checkout for all of them unless every destination of that item is detached.
+  In policies mode, a held `sync` only fetches.
+  When held, full mode applies eligible skills and directories at the current revision and leaves a missing checkout unprepared.
+
+Installing instructions or applying settings from a package source takes an explicit command.
+A linked instruction still follows the checkout when it advances.
+After updating, reinstall the package outside AEM.
+
+To keep automatic advancement for a package source, select `sync` on each skill and directory that uses it.
+A named policy can do this without changing the items' schedules.
+For example, if `report` and `templates` share a checkout, these declarations let a due `report` advance both links while keeping installation of `templates` manual.
+
+```toml
+[updates.policies.follow]
+action = "sync"
+
+[skills.report.update]
+policy = "follow"
+trigger = ["agent-start"]
+
+[directories.templates.update]
+policy = "follow"
+trigger = []
+```
+
+Preview the event with `aem auto --trigger agent-start --dry-run`.
+For a one-time advance, use `aem update source:NAME` and apply any copies explicitly.
 
 ### Independent outcomes
 
@@ -97,7 +121,8 @@ Declare `[settings.NAME.update]` separately from skill update policies; see [per
 A failed catalog update skips both skill and settings work.
 
 Each setting uses its own persisted attempt clock across events, including failed attempts; previews are offline.
-Settings always receive and then apply, with no automatic collection, export, publication, replacement, or reattachment.
+Settings on package sources only check for updates.
+Other settings receive and then apply, with no automatic collection, export, publication, replacement, or reattachment.
 Full mode includes settings by default and uses its shared schedule instead of individual clocks, while preserving explicit `trigger = []` exclusions.
 
 ### Upgrading from manual-only settings

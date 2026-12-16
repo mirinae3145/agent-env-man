@@ -211,7 +211,10 @@ Use `aem automation --trigger EVENT --dry-run` to inspect the current mode's pla
 When mode or schedule choices remain unresolved, consult setup help first, then the local automation guide only if more behavioral detail is needed.
 For individual policies, use the relevant command help before consulting the guide as needed.
 Check the selected mode's scope and exclusions before enabling automation.
+
 Shared-source updates can affect live links even when their consumers are excluded from installation.
+For package sources, inspect `checkout_held_by` or full mode's `held_sync` before changing policies.
+A `check` holds the checkout even with empty triggers unless every destination of that item is detached.
 Collection, export, and publication remain explicit.
 
 ### Update or publish AEM itself
