@@ -301,7 +301,10 @@ class Manager:
             if old and not old.get("detached") and (old["target"] != str(item.target) or old["mode"] != item.mode
                                                     or old["source"] != str(item.source)
                                                     or old.get("link_target", old["source"]) != str(item.link_destination)):
-                raise Error(f"{item.key}: path or mode changed; detach before reconfiguration")
+                # A source rename moves the checkout and so the source path; other
+                # causes share this refusal, so the guide pointer is conditional.
+                raise Error(f"{item.key}: path or mode changed; detach before reconfiguration; "
+                            "for a renamed source, see \"Rename a source\" in docs/maintenance.md (aem docs)")
             if (old and not old.get('detached') and item.kind == 'setting'
                     and old.get('agent', '') != item.agent):
                 raise Error(f'{item.key}: agent binding changed; detach before reconfiguration')

@@ -71,7 +71,10 @@ class Git:
         self.validate_checkout(source)
         remote = self.run(source.path, "remote", "get-url", "origin").stdout
         if remote != source.git:
-            raise Error(f"{source.name}: origin differs from the registered Git URL")
+            message = f"{source.name}: origin differs from the registered Git URL"
+            if source.repository_name is not None:
+                message += '; see "Source name and repository changes" in docs/maintenance.md (aem docs)'
+            raise Error(message)
         branch = self.run(source.path, "symbolic-ref", "--quiet", "--short", "HEAD", check=False)
         if branch.returncode or branch.stdout != source.branch:
             raise Error(f"{source.name}: expected attached branch {source.branch}")
