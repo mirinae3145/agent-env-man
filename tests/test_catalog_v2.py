@@ -240,6 +240,29 @@ class CatalogV2(unittest.TestCase):
         self.assertEqual(current['items'], original['items'])
         self.assertEqual(target.resolve(), checkout / 'skills/report')
 
+    def test_source_change_refusals_point_to_the_maintenance_guide(self):
+        self.require_links()
+        document = self.document()
+        self.write(document)
+        self.bootstrap()
+        self.run_cli('apply')
+        renamed = deepcopy(document)
+        renamed['sources']['tooling'] = renamed['sources'].pop('tools')
+        renamed['skills']['report']['source'] = 'tooling'
+        self.write(renamed)
+        message = self.run_cli('bootstrap', code=1)
+        self.assertIn('path or mode changed; detach before reconfiguration', message)
+        self.assertIn('"Rename a source" in docs/maintenance.md', message)
+        replaced = deepcopy(document)
+        replaced['sources']['tools']['repository'] = str(self.root / 'replacement.git')
+        self.write(replaced)
+        message, = (entry['error'] for entry in self.run_cli('bootstrap', code=1)['skills'])
+        self.assertIn('origin differs from the registered Git URL', message)
+        self.assertIn('"Source name and repository changes" in docs/maintenance.md', message)
+        guide = (Path(__file__).resolve().parents[1] / 'docs/maintenance.md').read_text(encoding='utf-8')
+        self.assertIn('\n## Source name and repository changes\n', guide)
+        self.assertIn('\n### Rename a source\n', guide)
+
     def test_former_direct_installation_requires_detach_preserves_checkout_and_backup(self):
         self.require_links()
         self.write(self.document())

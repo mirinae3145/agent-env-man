@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   For a one-time update, use `aem update source:NAME` and reinstall the package outside AEM.
 - **Automatic update reports** name the items holding a requested `sync` in previews and results.
   Startup reports an incoming package revision once per checkout.
+- **Source change refusals** point to the [maintenance guide](docs/maintenance.md#source-name-and-repository-changes).
+  `path or mode changed` names "Rename a source" for a renamed source, and `origin differs from the registered Git URL` names "Source name and repository changes".
 
 ## [2.0.0-beta.8] &mdash; 2026-12-15
 
