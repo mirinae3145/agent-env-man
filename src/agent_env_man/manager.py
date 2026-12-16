@@ -391,25 +391,40 @@ class Manager:
         return result
 
     def locate_agents(self, name, *, source=False):
-        """List real destinations without requiring a catalog for saved work."""
-        records = [r for r in self.state.data['items'].values() if r.get('source_name') == name]
-        if not source and any(r.get('kind') == 'directory' for r in records):
-            return [None]
-        candidates = set()
+        """Preserve the 1.3 Codex default before inferring other destinations."""
+        saved = set()
         if not source:
-            for record in records:
-                if record.get('kind') in ('skill', 'instruction', 'personal-hook'):
-                    candidates.update(record.get('agents') or [record.get('agent', 'codex')])
-        if not candidates:
-            config = Config(self.config.path)
-            sources = config.sources
-            if name not in sources:
-                raise Error(f'{name}: unknown catalog item')
-            for item in config.declarations(sources[name]):
-                if item.kind == 'directory':
+            for record in self.state.data['items'].values():
+                if record.get('source_name') != name:
+                    continue
+                if record.get('kind') == 'directory':
                     return [None]
-                if item.kind in ('skill', 'instruction', 'personal-hook'):
-                    candidates.update(item.agents or (item.agent,))
+                if record.get('kind') in ('skill', 'instruction', 'personal-hook'):
+                    saved.update(record.get('agents') or [record.get('agent', 'codex')])
+            saved.discard(None)
+            if 'codex' in saved or self.instruction_record(name, 'codex') is not None:
+                return ['codex']
+            bindings = self.config.doc.get('agents')
+            if saved and bindings and 'codex' not in bindings:
+                return sorted(saved)
+
+        # A partial install can still have a prepared Codex source. Legacy
+        # machines without agent bindings also use Codex for declarations.
+        config = Config(self.config.path)
+        sources = config.sources
+        if name not in sources:
+            if saved:
+                return sorted(saved)
+            raise Error(f'{name}: unknown catalog item')
+        declared = set()
+        for item in config.declarations(sources[name]):
+            if item.kind == 'directory':
+                return [None]
+            if item.kind in ('skill', 'instruction', 'personal-hook'):
+                declared.update(item.agents or (item.agent,))
+        if 'codex' in declared:
+            return ['codex']
+        candidates = saved or declared
         candidates.discard(None)
         if not candidates:
             raise Error(f'{name}: specify --agent (no matching destinations)')

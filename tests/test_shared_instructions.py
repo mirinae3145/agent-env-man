@@ -90,10 +90,18 @@ class SharedInstructions(InstructionFixture):
         for agent in ('codex', 'claude'):
             self.assertEqual(self.locations(agent)['root'], str(installed))
 
-    def test_per_agent_links_locate_shared_source_without_agent(self):
+    def test_per_agent_links_keep_codex_installed_root(self):
         self.configure_shared(mode='link', shared=False)
         self.run_cli('apply')
-        roots = {self.run_cli('locate', 'personal', '--agent', agent)['installed_root'] for agent in ('codex', 'claude')}
+        expected = self.run_cli('locate', 'personal', '--agent', 'codex')
+        self.assertIsNotNone(expected['installed_root'])
+        self.assertEqual(self.run_cli('locate', 'personal'), expected)
+
+    def test_links_without_codex_report_only_common_source(self):
+        agents = ('codex-lab', 'claude')
+        self.configure_shared(agents=agents, mode='link', shared=False)
+        self.run_cli('apply')
+        roots = {self.run_cli('locate', 'personal', '--agent', agent)['installed_root'] for agent in agents}
         self.assertEqual(len(roots), 2)
         found = self.run_cli('locate', 'personal')
         self.assertEqual((found['root'], found['installed_root']), (str(self.bundle), None))
@@ -274,7 +282,7 @@ class SharedInstructions(InstructionFixture):
         self.run_cli('apply', '--item', 'personal:entry@claude')
         self.assertEqual((self.root / 'codex/AGENTS.md').read_text(), 'remote change')
         (installed / 'start.md').write_text('collected once', encoding='utf-8')
-        checkout = Path(self.run_cli('locate', 'personal', '--source', '--agent', 'codex')['root'])
+        checkout = Path(self.run_cli('locate', 'personal', '--source')['root'])
         self.git(checkout, 'config', 'user.name', 'Test')
         self.git(checkout, 'config', 'user.email', 'test@example.invalid')
         report = self.run_cli('publish', 'personal', '--from-copy', '-m', 'Shared instruction edit')[0]

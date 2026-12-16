@@ -254,10 +254,14 @@ class InferredLocate(unittest.TestCase):
         self.case = c = publication_tests.Publication()
         self.addCleanup(c.doCleanups)
         c.setUp()
-        document = tomlkit.parse(c.config.read_text())
-        document['agents'] = {'claude': {'root': str(c.root / 'claude'), 'skills': str(c.root / 'claude-skills')}}
-        c.config.write_text(tomlkit.dumps(document))
+        self.configure('claude')
 
+    def configure(self, *agents):
+        c = self.case
+        document = tomlkit.parse(c.config.read_text(encoding='utf-8'))
+        document['agents'] = {name: {'root': str(c.root / name), 'skills': str(c.root / (name + '-skills'))}
+                              for name in agents}
+        c.config.write_text(tomlkit.dumps(document), encoding='utf-8')
 
     def test_claude_only_prepared_and_saved_lookup_without_catalog(self):
         c = self.case
@@ -269,16 +273,37 @@ class InferredLocate(unittest.TestCase):
         self.assertEqual(c.cli('locate', 'one')['root'], skill['root'])
         self.assertEqual(c.cli('locate', 'personal')['root'], instruction['root'])
 
-
-    def test_multiple_destinations_require_agent_only_when_locations_differ(self):
+    def test_codex_copy_remains_default_without_catalog(self):
         c = self.case
-        document = tomlkit.parse(c.config.read_text())
-        document['agents']['codex'] = {'root': str(c.root / 'codex'), 'skills': str(c.root / 'codex-skills')}
-        c.config.write_text(tomlkit.dumps(document))
+        self.configure('claude', 'codex')
+        c.cli('apply', '--item', 'one')
+        c.catalog.unlink()
+        expected = c.cli('locate', 'one', '--agent', 'codex')
+        self.assertEqual(expected['root'], str(c.root / 'codex-skills/one'))
+        self.assertEqual(c.cli('locate', 'one'), expected)
+        result = CliRunner().invoke(cli, ['--config', str(c.config), 'locate', 'one', '--cd'])
+        self.assertEqual(result.output, expected['root'] + '\n')
+        Path(expected['entry']).unlink()
+        c.cli('locate', 'one', code=1)
+        self.assertEqual(c.cli('locate', 'one', '--agent', 'claude')['root'], str(c.root / 'claude-skills/one'))
+
+    def test_prepared_codex_source_precedes_another_agents_copy(self):
+        c = self.case
+        self.configure('claude', 'codex')
+        c.cli('apply', '--item', 'one', '--agent', 'claude')
+        expected = c.cli('locate', 'one', '--agent', 'codex')
+        self.assertEqual(expected['root'], str(c.checkout / 'skill'))
+        self.assertEqual(c.cli('locate', 'one'), expected)
+
+    def test_multiple_destinations_without_default_require_agent_when_locations_differ(self):
+        c = self.case
+        del c.document['instructions']['personal']['install']['entry']
+        c.catalog.write_text(tomlkit.dumps(c.document), encoding='utf-8')
+        self.configure('claude', 'codex-lab')
         found = c.cli('locate', 'one')
         self.assertEqual(found, c.cli('locate', 'one', '--agent', 'claude'))
         self.assertEqual(found['root'], str(c.checkout / 'skill'))
         self.assertIn('--target', c.cli('locate', 'one', '--target', code=1))
         c.cli('apply', '--item', 'one')
         self.assertIn('--agent', c.cli('locate', 'one', code=1))
-        self.assertEqual(c.cli('locate', 'one', '--agent', 'codex')['root'], str(c.root / 'codex-skills/one'))
+        self.assertEqual(c.cli('locate', 'one', '--agent', 'codex-lab')['root'], str(c.root / 'codex-lab-skills/one'))

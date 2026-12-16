@@ -46,9 +46,15 @@ aem locate NAME [--agent AGENT] [--source | --target] [--repo] [--cd]
 ### Selection
 
 NAME is a catalog skill, directory, instruction bundle, setting, or personal hook name; directory and setting locations do not depend on an agent.
-When `--agent` is omitted, choose the sole saved destination, or the sole matching current declaration when no saved destination exists.
-Several matches require an explicit `--agent`, without preferring a product, unless every match resolves to the same location, such as per-agent links to one source.
-Such a result omits `installed_root` when the matching agents' installation paths differ.
+For agent-specific items, omitting `--agent` keeps the `codex` default where it applies.
+
+- **Codex destination** &mdash; AEM selects the saved Codex installation or, if absent, the prepared source for a matching Codex declaration.
+  When Codex is configured but only Claude has an installed copy, AEM checks the catalog for that declaration.
+  Use `--agent claude` to select the saved Claude copy without consulting the catalog.
+- **Other destinations** &mdash; Without a Codex destination, AEM uses saved installations, then current declarations if none are saved.
+  If the locations differ, specify `--agent`.
+  For links to the same content through different installation paths, the inferred result sets `installed_root` to null.
+- **Explicit source lookup** &mdash; With `--source`, only current declarations count toward agent selection.
 
 With `--source` or `--repo`, NAME may also be a catalog source name; `source:NAME` explicitly selects a source when names collide.
 Bare names prefer existing catalog item names, preserving their content-subdirectory lookup.

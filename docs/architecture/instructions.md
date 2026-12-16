@@ -58,6 +58,8 @@ Shared installations follow these rules:
 - Saved location lookup must remain offline and avoid updating ownership records.
   It must work for managed and detached copies without a catalog or source, and reject missing or redirected entries and replaced active links.
 - User-facing `locate` also supports saved skills and current catalog source lookup for uninstalled content or explicit `--source` requests.
+  Preserve the 1.3 default for implicit lookups, including the Codex installation path when several links share a source.
+  Infer another destination only when the item has no applicable Codex destination.
 - Keep callbacks on saved instruction lookup only.
   Never fall back from a broken saved installation to a different source.
   Before returning locations, open the effective entry for reading without consuming its contents and recheck the managed link.

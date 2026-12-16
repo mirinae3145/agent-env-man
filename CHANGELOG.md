@@ -9,8 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- **Agent lookup**: Infer the destination when `locate --agent` is omitted instead of defaulting to `codex`, which failed on machines without Codex.
-  Several matching agents are accepted when they resolve to the same location, such as per-agent links to one instruction bundle; destinations that actually differ require `--agent`.
+- **Agent lookup** now works without `--agent` on Claude-only machines and other installations where the item has no Codex destination.
+  If several inferred destinations resolve to different locations, specify `--agent`.
 - **Self-update lock waits**: A self-update worker whose lock wait expires now records a `failed` result.
   It previously exited silently and could leave the result `queued`.
 - **Settings field paths** in `settings collect` and `settings release` now distinguish a missing field from a path that crosses a field boundary.
