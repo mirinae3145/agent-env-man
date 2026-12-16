@@ -50,6 +50,7 @@ class Source:
     path: Path
     git: str | None
     branch: str | None
+    repository_name: str | None = None  # Key in sources.NAME for a declared Git repository.
 
 
 @dataclass(frozen=True)
@@ -451,7 +452,7 @@ class Config(MachineFile):
             path = self.checkout_root / '.aem-repositories' / name
             if path.resolve() != path:
                 raise Error(f"Managed checkout path must not redirect through a symlink: {path}")
-            return Source('source:' + name, path, repository, data.get('branch'))
+            return Source('source:' + name, path, repository, data.get('branch'), repository_name=name)
         if name in self._external_names:
             if name not in self._external_paths:
                 raise Error(f"Source {name}: missing machine external_paths.{name}")
@@ -483,7 +484,7 @@ class Config(MachineFile):
                 if path.resolve() != path:
                     raise Error(f"Managed checkout path must not redirect through a symlink: {path}")
                 checked_paths.add(path)
-            result[name] = Source(name, path, repository, settings.get("branch"))
+            result[name] = Source(name, path, repository, settings.get("branch"), repository_name=shared)
         return result
 
     def instruction_agents(self, data):

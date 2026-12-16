@@ -524,9 +524,12 @@ class GitCatalog(unittest.TestCase):
         self.cli("catalog", "locate", code=1)
         self.git(self.checkout, "checkout", "main")
         self.git(self.checkout, "remote", "set-url", "origin", self.seed)
-        self.cli("bootstrap", code=1)
-        self.cli("catalog", "update", code=1)
-        self.cli("catalog", "publish", code=1)
+        for args in (("bootstrap",), ("catalog", "update"), ("catalog", "publish")):
+            with self.subTest(args=args):
+                result = self.cli(*args, code=1)
+                message = result if args == ("bootstrap",) else result["error"]
+                self.assertIn("origin differs from the registered Git URL", message)
+                self.assertNotIn("Source name and repository changes", message)
 
     def test_local_catalog_commands_and_switch_back_preserve_git_checkout(self):
         self.boot()

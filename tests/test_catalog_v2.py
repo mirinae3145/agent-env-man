@@ -243,12 +243,15 @@ class CatalogV2(unittest.TestCase):
     def test_source_change_refusals_point_to_the_maintenance_guide(self):
         self.require_links()
         document = self.document()
+        # A content item can have the same name as the Git catalog checkout.
+        document['skills']['catalog'] = document['skills'].pop('report')
+        document['sources']['tools']['branch'] = 'main'
         self.write(document)
         self.bootstrap()
         self.run_cli('apply')
         renamed = deepcopy(document)
         renamed['sources']['tooling'] = renamed['sources'].pop('tools')
-        renamed['skills']['report']['source'] = 'tooling'
+        renamed['skills']['catalog']['source'] = 'tooling'
         self.write(renamed)
         message = self.run_cli('bootstrap', code=1)
         self.assertIn('path or mode changed; detach before reconfiguration', message)
@@ -258,6 +261,8 @@ class CatalogV2(unittest.TestCase):
         self.write(replaced)
         message, = (entry['error'] for entry in self.run_cli('bootstrap', code=1)['skills'])
         self.assertIn('origin differs from the registered Git URL', message)
+        self.assertIn('"Source name and repository changes" in docs/maintenance.md', message)
+        message = self.run_cli('locate', 'source:tools', '--repo', code=1)
         self.assertIn('"Source name and repository changes" in docs/maintenance.md', message)
         guide = (Path(__file__).resolve().parents[1] / 'docs/maintenance.md').read_text(encoding='utf-8')
         self.assertIn('\n## Source name and repository changes\n', guide)
