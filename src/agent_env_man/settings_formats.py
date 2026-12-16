@@ -19,6 +19,8 @@ from .model import Error
 class SettingsFormat(Protocol):
     """Native document operations consumed by the format-independent workflow."""
 
+    container: str  # How diagnostics name a nonempty container of fields.
+
     def empty_document(self) -> object: ...
     def parse(self, text: str) -> object: ...
     def fields(self, document: object) -> dict[tuple[str, ...], object]: ...
@@ -34,6 +36,8 @@ class TomlFormat:
     and empty tables are indivisible values. No parser nodes escape this adapter
     into persisted ownership or CLI reports.
     """
+
+    container = "a table"
 
     @staticmethod
     def empty_document():
@@ -143,6 +147,8 @@ class JsonFormat:
     Decimal equality makes numeric spelling irrelevant without rounding through
     binary floats. Raw tokens preserve that spelling when values are copied.
     """
+
+    container = "an object"
 
     @staticmethod
     def _pairs(pairs):

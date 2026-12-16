@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   Several matching agents are accepted when they resolve to the same location, such as per-agent links to one instruction bundle; destinations that actually differ require `--agent`.
 - **Self-update lock waits**: A self-update worker whose lock wait expires now records a `failed` result.
   It previously exited silently and could leave the result `queued`.
+- **Settings field paths** in `settings collect` and `settings release` now distinguish a missing field from a path that crosses a field boundary.
+  For a nonempty table or object, the error gives the field count and an example path.
+  For a path inside an array or scalar, it identifies the enclosing field.
 
 ## [1.3.1] &mdash; 2026-11-18
 
