@@ -7,8 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.0-rc.1] &mdash; 2026-12-16
+
+Git tag `v2.0.0-rc.1` corresponds to Python package version `2.0.0rc1`.
+This release is based on `v2.0.0-beta.8`.
+Self-update from a beta needs `breaking` permission, as with `aem self update --mode breaking`, because `compatible` stays within the beta series.
+
 ### Changed
 
+- **Instruction callbacks** without `on_unavailable` now default to `warn`, including those already installed, without reapplying.
+  AEM no longer asks Codex to stop the startup turn, and Claude Code callbacks switch from stderr and exit 2 to JSON and exit 0.
+  If an entry is required, set the policy as the [migration procedure](docs/instruction-bundles/install.md#changing-the-availability-policy) describes before upgrading.
 - **Package sources** now require `sync` on every skill and directory sharing that checkout on the machine before automation can advance it.
   Items detached at every destination are exempt.
   Previously a single `sync` could change links for items left at `check`.
@@ -18,6 +27,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   Startup reports an incoming package revision once per checkout.
 - **Source change refusals** point to the [maintenance guide](docs/maintenance.md#source-name-and-repository-changes).
   `path or mode changed` names "Rename a source" for a renamed source, and `origin differs from the registered Git URL` names "Source name and repository changes".
+
+Under `block_prompt`, a backward wall-clock step can still make a session reject every later prompt, because the evidence check refuses a negative age.
 
 ## [2.0.0-beta.8] &mdash; 2026-12-15
 
@@ -696,7 +707,8 @@ See [Removed interfaces and existing installations](docs/removed-interfaces.md) 
 - Linux/WSL and native Windows path handling, with Python 3.11 or later and Git required.
 - Legacy source-local `links.conf` delivery and partial Codex configuration merging, retained alongside the initial catalog workflow.
 
-[Unreleased]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.8...HEAD
+[Unreleased]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-rc.1...HEAD
+[2.0.0-rc.1]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.8...v2.0.0-rc.1
 [2.0.0-beta.8]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.7...v2.0.0-beta.8
 [2.0.0-beta.7]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.6...v2.0.0-beta.7
 [2.0.0-beta.6]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.5...v2.0.0-beta.6
