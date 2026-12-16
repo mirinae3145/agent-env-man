@@ -7,6 +7,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.3.2] &mdash; 2026-12-16
+
+Git tag `v1.3.2` corresponds to Python package version `1.3.2` and is based on `v1.3.1`.
+
+### Fixed
+
+- **Agent lookup** now works without `--agent` on Claude-only machines and other installations where the item has no Codex destination.
+  If several inferred destinations resolve to different locations, specify `--agent`.
+- **Self-update lock waits**: A self-update worker whose lock wait expires now records a `failed` result.
+  It previously exited silently and could leave the result `queued`.
+- **Settings field paths** in `settings collect` and `settings release` now distinguish a missing field from a path that crosses a field boundary.
+  For a nonempty table or object, the error gives the field count and an example path.
+  For a path inside an array or scalar, it identifies the enclosing field.
+- **Instruction callbacks** now report lookup failure if the entry cannot be opened for reading or the managed link changes during the check.
+  After entry detach, the callback checks both the bundle entry and the preserved global file.
+- **Concise status** keeps current errors and recovery instructions visible without presenting saved failures as current.
+  Use `aem --verbose status` or `aem --json status` to inspect previous attempts.
+
 ## [2.0.0-rc.1] &mdash; 2026-12-16
 
 Git tag `v2.0.0-rc.1` corresponds to Python package version `2.0.0rc1`.
@@ -708,6 +726,7 @@ See [Removed interfaces and existing installations](docs/removed-interfaces.md) 
 - Legacy source-local `links.conf` delivery and partial Codex configuration merging, retained alongside the initial catalog workflow.
 
 [Unreleased]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-rc.1...HEAD
+[1.3.2]: https://github.com/mirinae3145/agent-env-man/compare/v1.3.1...v1.3.2
 [2.0.0-rc.1]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.8...v2.0.0-rc.1
 [2.0.0-beta.8]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.7...v2.0.0-beta.8
 [2.0.0-beta.7]: https://github.com/mirinae3145/agent-env-man/compare/v2.0.0-beta.6...v2.0.0-beta.7
