@@ -19,9 +19,69 @@ from agent_env_man.manager import Manager
 from agent_env_man.model import Config
 from agent_env_man.storage import State
 import test_skill_catalog
+import test_publish
 
 
 class OutputTests(unittest.TestCase):
+    def test_status_does_not_present_saved_failure_as_current(self):
+        c = test_publish.Publication()
+        self.addCleanup(c.doCleanups)
+        c.setUp()
+        state = State(Config(c.config).state_dir)
+        state.data['sources']['one']['error'] = 'old source failure'
+        state.data['startup'] = {'error': 'old startup failure'}
+        state.save()
+        runner = CliRunner()
+        text = runner.invoke(cli, ['--config', str(c.config), 'status'])
+        self.assertEqual(text.exit_code, 0, text.output)
+        self.assertNotIn('old source failure', text.output)
+        self.assertNotIn('old startup failure', text.output)
+        report = c.cli('status')
+        self.assertEqual(report['sources'][0]['last_update_error'], 'old source failure')
+        verbose = runner.invoke(cli, ['--config', str(c.config), '--verbose', 'status'])
+        self.assertIn('old startup failure', verbose.output)
+
+    def test_status_does_not_present_saved_automatic_attempt_as_current(self):
+        c = test_publish.Publication()
+        self.addCleanup(c.doCleanups)
+        c.setUp()
+        state = State(Config(c.config).state_dir)
+        state.data['sources']['one']['automation'] = {
+            'last_attempt': 1.0, 'trigger': 'agent-start', 'action': 'sync',
+            'status': 'failed', 'error': 'old automatic failure'}
+        state.save()
+        runner = CliRunner()
+        text = runner.invoke(cli, ['--config', str(c.config), 'status'])
+        self.assertEqual(text.exit_code, 0, text.output)
+        self.assertNotIn('old automatic failure', text.output)
+        self.assertNotIn('failed', text.output)
+        # The device automation policy remains part of concise status.
+        self.assertIn('Automation:', text.output)
+        report = c.cli('status')
+        self.assertEqual(report['sources'][0]['automation']['error'], 'old automatic failure')
+        verbose = runner.invoke(cli, ['--config', str(c.config), '--verbose', 'status'])
+        self.assertIn('old automatic failure', verbose.output)
+
+    def test_saved_automatic_failure_still_needs_attention_outside_status(self):
+        report = {"source": "catalog", "status": "present", "path": "/catalog/checkout",
+                  "automation": {"status": "failed", "error": "automatic fetch failed"}}
+        text = human_report(report, command="catalog status")
+        self.assertIn("/catalog/checkout", text)
+        self.assertIn("automatic fetch failed", text)
+        status = human_report(report, command="status")
+        self.assertNotIn("/catalog/checkout", status)
+        self.assertNotIn("automatic fetch failed", status)
+
+    def test_last_update_error_keeps_source_path_outside_status(self):
+        row = {"source": "tools", "availability": "present", "path": "/tools",
+               "last_update_error": "saved failure"}
+        self.assertIn("/tools", human_report(row, command="catalog status"))
+        self.assertNotIn("/tools", human_report(row, command="status"))
+        current = human_report(dict(row, error="current failure"), command="status")
+        self.assertIn("/tools", current)
+        self.assertIn("current failure", current)
+        self.assertNotIn("saved failure", current)
+
     def test_nested_reports_preserve_paths_failures_and_notices(self):
         report = {"items": [{"item": "한글-skill", "status": "conflict",
                              "target": "/path with spaces/SKILL.md",
@@ -90,8 +150,9 @@ class OutputTests(unittest.TestCase):
                   "notice": "Review /hooks"}
         text = human_report(report, command="status")
         for expected in ("Instructions:", "conflict", "/path with spaces/AGENTS.md", "first", "second",
-                         "/old path", "/new path", "aem recover", "/recover here", "past failure", "Review /hooks"):
+                         "/old path", "/new path", "aem recover", "/recover here", "Review /hooks"):
             self.assertIn(expected, text)
+        self.assertNotIn("past failure", text)
         self.assertNotIn("all healthy", text.lower())
 
     def test_empty_preview_and_time_units(self):

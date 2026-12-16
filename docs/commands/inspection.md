@@ -21,11 +21,16 @@ Editable/source development resolves to the repository's canonical documentation
 aem status [--agent AGENT] [--refresh] [--git-timeout TIMEOUT]
 ```
 
-Reports local checkout observations, last observed remote state, ownership, and startup outcomes.
+Reports local checkout observations, last observed remote state, and ownership.
+Concise status shows current inspection errors.
+Use `--verbose` or `--json` for `last_update_error` and past startup, catalog, tool, full-mode and per-source automatic attempts.
+A past failed attempt does not establish that the failure still exists.
+
 `--refresh` fetches remote references without moving checkout branches or installing content.
 `--agent` filters installation observations, not source fetching.
 Saved installed targets are still inspected if the catalog or source is unavailable.
 Deleting a declaration leaves its target and ownership intact, reported as orphaned.
+
 If strict machine/state validation fails, offline status returns `saved_only: true`, `state_version`, the validation error, and saved item IDs with filesystem observations.
 This fallback does not interpret obsolete modes or claim that saved items match current declarations.
 It never fetches; `--refresh` does not use the fallback.

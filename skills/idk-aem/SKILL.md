@@ -65,6 +65,7 @@ Inspection and updates are separate steps, and an update reaches the installatio
 
 For an inspection, use `aem status`; use global `--verbose` for detailed text or `--json` when later actions need to parse the report.
 Read bootstrap JSON `items` for content names and kinds.
+Historical failures remain available in verbose/JSON status and do not establish a current fault.
 Status is offline; `aem status --refresh` fetches observations without advancing checkouts.
 
 ### Update a source and install it
@@ -193,7 +194,7 @@ Collection, export, and publication remain explicit.
 
 For an AEM tool update, inspect `aem self status`, then use `aem self update --dry-run` and the requested `aem self update`.
 A queued update is not a completed update; check subsequent status for the result.
-For full asynchronous startup, inspect status and start a fresh product session after completion to discover updated skills.
+For full asynchronous startup, inspect `aem --verbose status` and start a fresh product session after completion to discover updated skills.
 
 To publish AEM itself, use `aem self publish --checkout /absolute/aem-checkout --dry-run`, then the authorized invocation without `--dry-run`.
 Self publication requires a clean committed release with its matching tag already prepared in Git.

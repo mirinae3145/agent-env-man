@@ -66,7 +66,7 @@ In policies mode, unsupported due items fail independently while other independe
 
 ## Runtime requirements and results
 
-Full mode needs registered runtime paths, and its progress is reported in `aem status`.
+Full mode needs registered runtime paths and reports progress in `aem --verbose status`.
 
 ### Runtime requirements
 
@@ -77,7 +77,7 @@ Policy-only setup edits require no profile changes; omitted fields retain saved 
 
 ### Results and locks
 
-Inspect the eventual sequence and stage results under `automation` in `aem status`.
+Inspect the eventual sequence and stage results under `automation` in `aem --verbose status` or `aem --json status`.
 Queued work is not yet completed; changed mode/runtime settings cancel pending work.
 Registered commands may report lock contention while the worker or continuation holds the installation/configuration locks.
 Native Windows replacement and real uv reinstallation retain their existing validation limits.

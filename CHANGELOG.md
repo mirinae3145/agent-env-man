@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   For a path inside an array or scalar, it identifies the enclosing field.
 - **Instruction callbacks** now report lookup failure if the entry cannot be opened for reading or the managed link changes during the check.
   After entry detach, the callback checks both the bundle entry and the preserved global file.
+- **Concise status** keeps current errors and recovery instructions visible without presenting saved failures as current.
+  Use `aem --verbose status` or `aem --json status` to inspect previous attempts.
 
 ## [1.3.1] &mdash; 2026-11-18
 

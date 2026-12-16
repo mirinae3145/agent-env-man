@@ -30,19 +30,27 @@ aem startup --trigger EVENT [--agent AGENT]
 Callback registered by setup; runs the selected device automation mode and remains fail-open.
 In the default `policies` mode it independently queues due AEM self-updates, runs the machine catalog policy, then runs the same skill/directory policy engine as `auto`.
 In `full` mode it queues the entire sequence for execution after the callback exits; in `off` mode it performs no automatic work.
-An empty update result skips skill reload detection without reading the content catalog, so a missing or invalid catalog does not produce callback errors when automation is off.
-A successful catalog update reloads declarations before resolving skill policies for that event.
-A failed catalog attempt skips skill work for that event, preserving fail-open startup.
-The saved startup report includes the catalog result as `catalog_update`.
-No bound catalog means no skill update work; enabled self-updates still run.
-Self-updates are throttled once per day across events, including failures, and start after the requesting process exits.
-They do not delay startup for release discovery or package installation.
-The saved startup report includes `self_update`; `status` also reports the latest worker result separately.
-AEM self-update completion does not produce a skill-change briefing.
-Operational failures are recorded in status when possible; failures before state access go to stderr.
-It exits `0` on handled operational failures so startup can continue; CLI usage errors still exit `2`.
-With an agent, completed changes can return an agent-specific briefing; shell callbacks return `{}`.
-This command does not install integrations.
+
+An empty update result skips skill reload detection without reading the content catalog.
+With automation off, a missing or invalid catalog therefore causes no callback error.
+The callback handles updates and reports their outcomes as follows.
+
+- **Catalog updates** reload declarations on success before resolving skill policies for that event.
+  A failed catalog attempt skips skill work for that event and allows startup to continue.
+  The saved startup report includes the catalog result as `catalog_update`.
+  Without a bound catalog, skill updates are skipped and enabled self-updates still run.
+- **Self-updates** are throttled once per day across events, including failures, and start after the requesting process exits.
+  They do not delay startup for release discovery or package installation.
+  The saved startup report includes `self_update`.
+  Use `aem --verbose status` or `aem --json status` for the separate worker result.
+  AEM self-update completion does not produce a skill-change briefing.
+- **Operational failures** appear in the saved report when possible.
+  Failures before state access go to stderr.
+  The callback exits `0` on handled operational failures so startup can continue.
+  CLI usage errors still exit `2`.
+- **Callback output** can include an agent-specific briefing for completed changes when an agent is selected.
+  Shell callbacks return `{}`.
+  This command does not install integrations.
 
 `setup --startup-hook-timeout SECONDS` saves the agent startup callback limit and rewrites registered startup hooks, preserving omitted values and unrelated hook groups.
 The default is 10 seconds; this does not change instruction-location hooks, shell callbacks, or Git phase limits.
@@ -100,24 +108,29 @@ aem automation --trigger EVENT [--dry-run]
 Runs the selected device mode.
 `off` returns `mode = "off"`, `status = "disabled"`, empty `outcomes`, and `failed = false`.
 `policies` returns the individual `self_update` / `catalog_update` outcomes, skill `outcomes`, settings `settings_updates`, and `failed`; catalog failures skip both skill and settings work.
+
 `full` returns `not-triggered`, `throttled`, `planned` (preview), or `queued` and defers the whole sequence until requester termination.
 Only full mode uses the shared device trigger list and interval; individual modes retain their existing clocks.
 Dry run makes no remote requests or attempt records and creates no command lock files.
+
 The full preview includes `policy` and `stages = ["tool", "catalog", "content"]`.
 The full launch result includes `mode`, Unix `time`, `trigger`, `token`, and an opaque request `binding`.
-A launch failure exits 1; a successfully queued run exits 0 and reports eventual failure through status.
+A launch failure exits 1.
+A successfully queued run exits 0 and reports eventual failure through `aem --verbose status` or `aem --json status`.
 
 ### Automation result fields
 
-`status` includes an `automation` object with effective `policy` and `last_attempt`.
+`aem --json status` includes an `automation` object with effective `policy` and `last_attempt`.
 Full attempt status can be `queued`, `continuing`, `completed`, `failed`, or `cancelled`.
 Continuation results contain a `stages` object with the tool outcome and, when reached, catalog and content outcomes.
 Terminal results include Unix `finished`, with `error` or `reason` on failure/cancellation.
 The content result includes selected `sources`, `excluded` consumers/reasons, and preparation/update/application outcomes when reached.
+
 The tool stage obeys the existing self-update release range; `off` skips it.
 The fresh installed CLI then updates only a Git-bound catalog before resolving declarations, preparing eligible sources, updating them, and applying only after delivery succeeds.
 Full runs can install new declarations, while preserving explicit manual exclusions, detached groups, conflict/recovery protections, and shared-link semantics.
 They do not publish content or delete targets removed from the catalog.
+
 The worker and fresh continuation release/reacquire installation-before-configuration locks; mode/runtime binding and one-use token checks prevent stale continuation.
 The continuation has no total wall-clock timeout; individual Git phases and the tool subprocess remain bounded.
 
