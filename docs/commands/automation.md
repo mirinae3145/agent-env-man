@@ -63,10 +63,17 @@ Calls without that argument retain their SessionStart output and failure behavio
 Apply reports retain the primary `hook_group` object and add `additional_hook_groups`, an object mapping additional event names to groups.
 New Codex registrations require `/hooks` trust review; AEM never grants trust.
 
-Unrelated machine fields and obsolete unselected state modes do not block lookup; the selected saved entry and bundle must still pass locator checks.
-It waits up to five seconds total for the installation and configuration locks within the installed ten-second hook timeout.
-For Codex SessionStart, handled lookup errors return a structured stop response with exit `0`; usage errors still exit `2`.
-For SubagentStart, Codex instead returns a `systemMessage` warning with exit `0`; this event cannot prevent child creation.
+Only the selected saved entry and bundle must pass locator checks, regardless of unrelated machine fields or obsolete unselected state modes.
+The callback waits up to five seconds total for the installation and configuration locks within the installed ten-second hook timeout.
+It checks that the effective entry opens for reading and that the installed link still points to its recorded destination.
+After entry detach, both the preserved global file and the bundle entry must open for reading.
+Codex reports failures according to the event.
+
+- **Codex SessionStart** returns a structured stop response with exit `0` on handled lookup errors.
+  Usage errors still exit `2`.
+- **Codex SubagentStart** returns a `systemMessage` warning with exit `0` on lookup failure.
+  This event cannot prevent child creation.
+
 Old source registration, `codex-hook`, and throttled `sync` syntax are removed; see [Removed interfaces](../removed-interfaces.md).
 
 ## Claude callback behavior

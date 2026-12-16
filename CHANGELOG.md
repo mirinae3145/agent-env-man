@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Settings field paths** in `settings collect` and `settings release` now distinguish a missing field from a path that crosses a field boundary.
   For a nonempty table or object, the error gives the field count and an example path.
   For a path inside an array or scalar, it identifies the enclosing field.
+- **Instruction callbacks** now report lookup failure if the entry cannot be opened for reading or the managed link changes during the check.
+  After entry detach, the callback checks both the bundle entry and the preserved global file.
 
 ## [1.3.1] &mdash; 2026-11-18
 

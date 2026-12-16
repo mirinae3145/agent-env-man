@@ -125,6 +125,52 @@ class HookInstallation(InstructionFixture):
         self.assertFalse((self.agent / "AGENTS.md").is_symlink())
         self.assertTrue(State(Config(self.config).state_dir).data["items"]["personal:hook"]["detached"])
 
+    def test_unreadable_entries_use_existing_callback_failures(self):
+        self.configure()
+        self.run_cli("apply")
+        original = os.open
+        entry = self.bundle / "start.md"
+        for detached in (False, True):
+            if detached:
+                self.run_cli("detach", "personal:entry")
+            for blocked in ([entry, self.agent / "AGENTS.md"] if detached else [entry]):
+                def denied(path, *args, **kwargs):
+                    if path == blocked:
+                        raise PermissionError("entry read denied")
+                    return original(path, *args, **kwargs)
+
+                with self.subTest(detached=detached, blocked=blocked), patch("os.open", side_effect=denied):
+                    self.assertEqual(self.run_cli("locate", "personal")["entry"], str(entry))
+                    start = self.run_cli("agent-hook", "personal", "--agent", "codex")
+                    self.assertIs(start.get("continue"), False, start)
+                    self.assertIn("entry read denied", start["stopReason"])
+                    child = self.run_cli("agent-hook", "personal", "--agent", "codex",
+                                         "--hook-event", "SubagentStart")
+                    self.assertIn("entry read denied", child["systemMessage"])
+                    self.assertNotIn("hookSpecificOutput", child)
+                    self.assertNotIn("continue", child)
+
+    def test_callback_rechecks_link_even_when_alias_reaches_same_file(self):
+        self.configure()
+        self.run_cli("apply")
+        target = self.agent / "AGENTS.md"
+        entry = self.bundle / "start.md"
+        alias = self.root / "alias.md"
+        alias.symlink_to(entry)
+        original = os.open
+
+        def redirect(path, *args, **kwargs):
+            if path == entry:
+                target.unlink()
+                target.symlink_to(alias)
+            return original(path, *args, **kwargs)
+
+        with patch("os.open", side_effect=redirect):
+            result = self.run_cli("agent-hook", "personal", "--agent", "codex")
+        self.assertIs(result.get("continue"), False, result)
+        self.assertIn("link changed", result["stopReason"])
+        self.assertEqual(target.resolve(), entry)
+
     def test_missing_source_or_pending_recovery_produces_structured_stop(self):
         self.configure()
         self.run_cli("apply")

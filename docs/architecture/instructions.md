@@ -58,7 +58,10 @@ Shared installations follow these rules:
 - Saved location lookup must remain offline and avoid updating ownership records.
   It must work for managed and detached copies without a catalog or source, and reject missing or redirected entries and replaced active links.
 - User-facing `locate` also supports saved skills and current catalog source lookup for uninstalled content or explicit `--source` requests.
-- Keep callbacks on saved instruction lookup only; never fall back from a broken saved installation to a different source.
+- Keep callbacks on saved instruction lookup only.
+  Never fall back from a broken saved installation to a different source.
+  Before returning locations, open the effective entry for reading without consuming its contents and recheck the managed link.
+  A detached global entry can differ from the bundle entry, so check both files independently.
 - Source lookup validates paths and Git identity without requiring a clean checkout, fetching, or installing content.
 - Keep copy/detached locations distinct from source editing paths; ordinary publication never implies collecting installed-copy edits, and reverse collection requires explicit `--from-copy`.
 

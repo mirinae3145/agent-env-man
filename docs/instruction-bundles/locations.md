@@ -101,7 +101,10 @@ SubagentStart lookup failure returns a visible warning without locations; that e
 
 Codex cannot receive that response if the interpreter itself is missing or the hook is disabled/untrusted; verify registration and trust through `/hooks`.
 Keep the machine file and state directory, including after detach.
-For manual diagnostics, run `aem locate personal`.
+
+Use `aem locate personal` to check the bundle path.
+The callback also opens the entry for reading and rechecks the installed link.
+If lookup fails, inspect the installation with `aem status` and check read access to the entry and any detached global copy.
 
 ```text
 Codex loads the original instructions through ~/.codex/AGENTS.md

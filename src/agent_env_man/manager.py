@@ -11,6 +11,7 @@ import uuid
 
 from .agents import profile, suffix, product_name, instruction_definition
 from .git_source import Git, now
+from .link_paths import same_destination
 from .model import Config, MachineFile, Error, Item, identifier, overlaps, relative
 from .progress import operation, step
 from .payload_links import CopyCleanupError, require_supported, unsupported_reason, options as payload_options, replace as replace_link_entry, remove as remove_link_entry
@@ -29,6 +30,26 @@ class Plan:
     records: dict = field(default_factory=dict)
     peers: list = field(default_factory=list)
     delete: bool = False
+
+
+def _readable_entry(path: Path, expected: Path):
+    """Check the effective file without reading any instruction text."""
+    before = expected.lstat()
+    if not stat.S_ISREG(before.st_mode) or is_reparse(expected) or path.resolve(strict=True) != expected:
+        raise Error("Unexpected instruction entry")
+    # POSIX can refuse a raced symlink or avoid waiting on a FIFO at open.
+    # On both platforms verify the open file against the paths before returning.
+    flags = os.O_RDONLY
+    if os.name != "nt":
+        flags |= os.O_NOFOLLOW | os.O_NONBLOCK
+    fd = os.open(expected, flags)
+    try:
+        opened = os.fstat(fd)
+        if (not os.path.samestat(before, opened) or not os.path.samestat(opened, expected.lstat())
+                or path.resolve(strict=True) != expected or not os.path.samestat(opened, path.stat())):
+            raise Error("Instruction entry changed during lookup")
+    finally:
+        os.close(fd)
 
 
 class Manager:
@@ -655,18 +676,19 @@ class Manager:
         record = self.state.data["items"].get(f"{name}:entry{suffix(agent)}")
         if not record or record.get("kind") != "instruction-entry" or record["mode"] != "link":
             raise Error(f"{name}: original instruction entry link is not installed")
-        target = Path(record["target"])
+        target = saved_path(record["target"])
         if not target.is_file():
             raise Error(f"{name}: installed global entry is unavailable")
         if record.get("detached") and (target.is_symlink() or is_reparse(target)):
             raise Error(f"{name}: detached global entry was replaced by a link")
-        if not record.get("detached") and not link_matches(observation(target), record.get("link_target", record["source"])):
+        destination = record.get("link_target", record["source"])
+        if not record.get("detached") and (not target.is_symlink() or not same_destination(os.readlink(target), destination)):
             raise Error(f"{name}: global entry link was replaced; inspect status")
         if found["detached"] and not record.get("detached"):
             # Partial detach keeps the global entry linked to its recorded
             # destination: the original for link mode, or the installed tree
             # for copy mode. Resolve references against that same version.
-            source_entry = Path(record.get("link_target", record["source"]))
+            source_entry = Path(destination)
             source_root = source_entry
             for _ in relative(record["entry"]).parts:
                 source_root = source_root.parent
@@ -678,6 +700,14 @@ class Manager:
                     break
                 cursor = cursor.parent
             found.update(root=str(source_root.resolve(strict=True)), entry=str(source_entry.resolve(strict=True)))
+        expected = Path(found["entry"])
+        if record.get("detached"):
+            _readable_entry(expected, expected)
+            _readable_entry(target, target)
+        else:
+            _readable_entry(target, expected)
+            if not target.is_symlink() or not same_destination(os.readlink(target), destination):
+                raise Error(f"{name}: global entry link changed during lookup")
         # Expose reading locations only: after partial detach, installed_root
         # can name a preserved copy that no longer matches the live entry.
         locations = {"root": found["root"], "entry": found["entry"], "global_entry": str(target)}
