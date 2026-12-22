@@ -165,7 +165,7 @@ Run bootstrap after manually specifying a Git binding without a branch.
 
 Only `catalog update` advances an existing catalog checkout.
 Bootstrap reuses it without pulling, and content update/sync/skill automatic policies do not refresh it.
-Catalog updates can run automatically only through the independent [catalog update policy](automation.md#catalog-automatic-update-settings).
+Catalog updates run automatically through the independent [catalog update policy](automation.md#catalog-automatic-update-settings) in `policies` mode, or as a stage of the [full mode](automation.md#device-automation-settings) schedule.
 
 Catalog status and locate also support local bindings.
 Update and publish support Git bindings and the explicit local copy workflow; direct local file bindings do not support either operation.

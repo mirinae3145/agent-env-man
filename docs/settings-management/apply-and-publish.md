@@ -27,7 +27,7 @@ Export writes the shared source locally, and Git publish adds a commit and push 
 If several selected stages share one source file, identical exports are grouped and differing exports are rejected before any write.
 Export merges the stage with the current shared source and writes the source settings plus metadata without network access.
 It works for both Git and external folders.
-External synchronization remains the responsibility of its existing service; external `publish` remains unsupported.
+External synchronization remains the responsibility of its existing service; `publish` for an external folder exports locally and reports `published` without contacting that service.
 
 ### Publish to Git
 

@@ -11,7 +11,7 @@ Ownership comes from declared content and saved records, with explicit preservat
 
 These rules decide which targets AEM may install and treat as owned.
 
-- Only declared catalog skills, directories, and instruction bundles, and the package-owned official integration skill, may be installed.
+- Only declared catalog skills, directories, instruction bundles, settings, and personal hooks, and the package-owned official integration skill, may be installed.
 - A content repository update cannot expand the local catalog.
 - Catalog skill names identify ownership independently of repository URLs and paths.
 - Instruction ownership uses the bundle name and bundle/entry/hook component.

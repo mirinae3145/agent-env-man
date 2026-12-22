@@ -67,7 +67,7 @@ Review the resulting hooks in the client before starting fresh.
 
 [Catalog payload exclusions](../configuration/payload.md#payload-exclusions) skip inspection and copying of matching entries while preserving existing excluded entries in installed copies.
 Replacing an included ancestor of an excluded entry with a file, link, or absence is refused, including with `--replace`.
-General directories may opt into POSIX nested symbolic links through [directory configuration](../configuration/directories.md#directoriesname); apply preserves raw link text and never copies referent contents.
+General directories preserve POSIX nested symbolic links by default, and [directory configuration](../configuration/directories.md#directoriesname) can reject them; apply preserves raw link text and never copies referent contents.
 
 ## sync
 

@@ -98,7 +98,7 @@ Interrupted copy collection is recovered with `aem recover`, using the source-gr
 ### Payload limits
 
 Updates also guard active link sources and instruction entries against removal or unsupported type changes, even after declarations disappear.
-Nested payload symbolic links require the general directory's POSIX [opt-in policy](configuration/directories.md#directoriesname); junctions, other special files, and submodules remain unsupported.
+Nested payload symbolic links are accepted only in general directories on POSIX, where the [directory policy](configuration/directories.md#directoriesname) preserves them by default; junctions, other special files, and submodules remain unsupported.
 Saved link policy permits detach and recovery after the catalog disables the option or becomes unavailable; referent contents are never copied.
 Portable copy metadata is preserved; platform-specific ACLs, alternate streams, and power-loss atomicity are outside the guarantee.
 
