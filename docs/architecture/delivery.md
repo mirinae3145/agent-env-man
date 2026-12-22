@@ -27,7 +27,7 @@ All content and catalog fast-forwards must refuse to overwrite ignored local fil
 Never delete caches or weaken local-file preservation to make an update succeed.
 
 Git-ignored regular files and directories remain part of directory payloads for hashing, copying, and detach unless explicitly excluded by catalog payload policy.
-Check the included installed-copy tree for local modifications, and reject included nested links unless the general directory explicitly enables POSIX `preserve_symlinks`.
+Check the included installed-copy tree for local modifications, and reject included nested links unless the general directory's policy enables POSIX `preserve_symlinks`.
 Special files remain unsupported.
 
 ### Payload inspection and revalidation
