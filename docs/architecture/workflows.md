@@ -62,6 +62,6 @@ Successful operations clear the relevant saved source error; they do not erase i
 The compatibility policy protects explicit choices, usable workflows, and data/ownership guarantees rather than treating every documented observation as frozen.
 Default changes require a reliance and migration assessment, with notices and explicit alternatives where needed.
 These combined changes include incompatible interfaces and must follow that policy when released.
-They ship in the `2.0.0` prereleases, and the TOML format markers remain unchanged.
+They are assigned to package release `2.0.0`, and the TOML format markers remain unchanged.
 
 The distribution and CD mechanism is a separate pending decision; this implementation does not replace the existing release transport.

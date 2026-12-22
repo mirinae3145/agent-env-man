@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Based on merge commit `5d2ed1f` of `v2.0.0-rc.1` and `v1.3.2`.
 
+### Fixed
+
+- **Guides** now match current behavior on four points.
+  General directories preserve nested symbolic links by default, and `publish` for an external settings source completes as a local handoff.
+  An explicit self-update without `--mode` uses the saved enabled mode, and full mode also updates a Git catalog.
+
 ## [1.3.2] &mdash; 2026-12-16
 
 Git tag `v1.3.2` corresponds to Python package version `1.3.2` and is based on `v1.3.1`.
