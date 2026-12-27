@@ -24,7 +24,7 @@ Detach does not require valid installation fields or source declarations; it acc
 It materializes an actual symbolic link regardless of an obsolete saved mode, and checks regular contents are readable before releasing ownership.
 Unknown fields and unselected records are preserved; no legacy config-merge parser is needed.
 
-Opted-in directory links retain their raw target strings during detach; relative referents may change when the payload moves.
+Preserved directory links retain their raw target strings during detach; relative referents may change when the payload moves.
 Saved ownership retains this capability after the catalog disables the option or becomes unavailable.
 
 ## recover

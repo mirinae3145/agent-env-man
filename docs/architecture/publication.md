@@ -47,7 +47,7 @@ Apply the same checks to previews and recheck before committing source writes; d
 Journal source replacements before mutation, retain backups outside the source root, and validate all recovery observations before restoring.
 Never claim tree-wide visibility atomicity to external readers.
 Collected content and baselines survive later commit/push failures, separately reported from Git publication success.
-External copy publication confirms local handoff without contacting its service; installed outer links cannot be collected, while opted-in nested symbolic links retain their opaque identity.
+External copy publication confirms local handoff without contacting its service; installed outer links cannot be collected, while nested symbolic links preserved by a general directory retain their opaque identity.
 Text and JSON report the same conflict paths and comparison arguments without launching tools, merging, or force-overwriting.
 
 ## Prepared AEM release publication

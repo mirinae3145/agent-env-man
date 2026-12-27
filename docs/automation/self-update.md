@@ -5,7 +5,7 @@ Automatic tool updates are configured independently of content policies.
 
 1. Inspect `aem self status` for the installed version, saved mode, and last attempt.
 1. Choose the release permission using the [release selection reference](releases.md).
-   `compatible` is the default for explicit updates; `--mode breaking` permits a newer incompatible release for that attempt.
+   An explicit update uses the saved enabled mode, or `compatible` if automatic updates are off; `--mode breaking` permits a newer incompatible release for that attempt.
 1. Preview with `aem self update --dry-run`, then run `aem self update` with the selected mode.
 1. Check `aem self status` again for the eventual worker result.
 
